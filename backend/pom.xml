@@ -124,6 +124,26 @@
                                         <include>src/**</include>
                                         <include>assets/**</include>
                                     </includes>
+                                    <!-- Los PDF que se venden no son públicos: van a descargables/. -->
+                                    <excludes>
+                                        <exclude>assets/files/**</exclude>
+                                    </excludes>
+                                    <filtering>false</filtering>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>copiar-descargables</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.outputDirectory}/descargables</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>${frontend.dir}/assets/files</directory>
                                     <filtering>false</filtering>
                                 </resource>
                             </resources>
