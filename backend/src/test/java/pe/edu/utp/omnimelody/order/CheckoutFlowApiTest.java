@@ -10,24 +10,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import pe.edu.utp.omnimelody.ApiIntegrationTest;
+import pe.edu.utp.omnimelody.notification.EmailMessage;
 
 /** CU-11 y CU-15 de punta a punta: carrito, checkout, comprobante, envío, buzón y descarga protegida. */
 class CheckoutFlowApiTest extends ApiIntegrationTest {
 
     private static final int FLAUTA = 8;
     private static final int GUIA_GUITARRA = 6;
-    private static final String APPROVED_CARD = """
-            "metodoPago":"TARJETA","detallesPago":{"numero":"4111 1111 1111 1111","titular":"Prueba Cliente","vencimiento":"12/30","cvv":"123"}""";
     private static final String DECLINED_CARD = """
             "metodoPago":"TARJETA","detallesPago":{"numero":"4000000000000002","titular":"Prueba Cliente","vencimiento":"12/30","cvv":"123"}""";
-
-    private int addAddress(String token) throws Exception {
-        String body = postJson("/api/direcciones", """
-                {"alias":"Casa","direccion":"Av. Arequipa 1234","distrito":"Lince","provincia":"Lima","departamento":"Lima",
-                 "referencia":"","telefono":"987654321"}""", token).andExpect(status().isCreated())
-                .andExpect(jsonPath("$.predeterminada").value(true)).andReturn().getResponse().getContentAsString();
-        return JsonPath.read(body, "$.id");
-    }
 
     private void fillCart(String token) throws Exception {
         postJson("/api/carrito/items", "{\"idProducto\":" + FLAUTA + ",\"cantidad\":1}", token).andExpect(status().isOk());
@@ -45,7 +36,8 @@ class CheckoutFlowApiTest extends ApiIntegrationTest {
 
     @Test
     void compraConTarjetaAprobadaCumpleElPedidoCompleto() throws Exception {
-        String token = newCustomer();
+        Customer customer = newCustomerAccount();
+        String token = customer.token();
         int address = addAddress(token);
         fillCart(token);
         int stockBefore = stockOf(FLAUTA);
@@ -72,6 +64,13 @@ class CheckoutFlowApiTest extends ApiIntegrationTest {
                 .andExpect(jsonPath("$.direccion.distrito").value("Lince"));
         getJson("/api/pedidos", token).andExpect(jsonPath("$", hasSize(1))).andExpect(jsonPath("$[0].cantidadItems").value(2));
         getJson("/api/buzon", token).andExpect(jsonPath("$[0].asunto", containsString("Pedido N.º " + orderId)));
+
+        EmailMessage email = mail.awaitFor(customer.email(), "Pedido N.º " + orderId);
+        org.assertj.core.api.Assertions.assertThat(email.html()).contains("Mis descargas");
+        org.assertj.core.api.Assertions.assertThat(email.attachments()).singleElement().satisfies(pdf -> {
+            org.assertj.core.api.Assertions.assertThat(pdf.fileName()).startsWith("B001-").endsWith(".pdf");
+            org.assertj.core.api.Assertions.assertThat(new String(pdf.content(), 0, 4, java.nio.charset.StandardCharsets.US_ASCII)).isEqualTo("%PDF");
+        });
     }
 
     @Test
