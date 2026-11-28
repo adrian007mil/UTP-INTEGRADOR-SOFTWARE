@@ -40,6 +40,15 @@ public class ShipmentRepository {
                 """, Map.of("envio", shipmentId, "estado", estado, "descripcion", descripcion, "fecha", Timestamp.from(now)));
     }
 
+    /** ENVIADO asigna fecha de despacho y código; ENTREGADO, la fecha de entrega. */
+    public void advance(int shipmentId, String estado, String trackingCode, Instant now) {
+        String dateColumn = ShipmentStates.ENVIADO.equals(estado) ? "fecha_envio" : "fecha_entrega";
+        MapSqlParameterSource params = new MapSqlParameterSource().addValue("estado", estado).addValue("fecha", Timestamp.from(now))
+                .addValue("codigo", trackingCode).addValue("id", shipmentId);
+        jdbc.update("UPDATE envio SET estado = :estado, " + dateColumn + " = :fecha,"
+                + " codigo_seguimiento = COALESCE(codigo_seguimiento, :codigo) WHERE id_envio = :id", params);
+    }
+
     public Optional<Shipment> findByOrder(int orderId) {
         return jdbc.query("SELECT * FROM envio WHERE id_pedido = :pedido", Map.of("pedido", orderId), ShipmentRepository::map)
                 .stream().findFirst();

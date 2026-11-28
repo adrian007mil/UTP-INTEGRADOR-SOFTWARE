@@ -55,7 +55,17 @@ public class OrderQueryService {
 
     public ReceiptDocument receipt(int receiptId, UserView user) {
         Receipt receipt = billing.findReceipt(receiptId).orElseThrow(() -> new NotFoundException("No encontramos ese comprobante"));
-        OrderDetail d = detail(receipt.idPedido(), user);
+        return toDocument(receipt, detail(receipt.idPedido(), user));
+    }
+
+    /** Uso interno (correo de confirmación): sin control de acceso porque no responde a una petición de usuario. */
+    public ReceiptDocument receiptForSystem(int receiptId) {
+        Receipt receipt = billing.findReceipt(receiptId).orElseThrow(() -> new NotFoundException("No encontramos ese comprobante"));
+        Order order = orders.findById(receipt.idPedido()).orElseThrow();
+        return toDocument(receipt, detail(order.id(), users.findById(order.idUsuario()).map(UserView::from).orElseThrow()));
+    }
+
+    private ReceiptDocument toDocument(Receipt receipt, OrderDetail d) {
         UserView customer = users.findById(d.pedido().idUsuario()).map(UserView::from).orElseThrow();
         return new ReceiptDocument(d.pedido(), d.detalles(), d.pago(), receipt, d.envio(), d.seguimientos(), d.direccion(), customer);
     }

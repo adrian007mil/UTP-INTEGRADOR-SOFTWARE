@@ -71,6 +71,10 @@ public class OrderRepository {
                 Map.of("usuario", userId), OrderRepository::mapOrder);
     }
 
+    public List<Order> findAll() {
+        return jdbc.query("SELECT * FROM pedido ORDER BY fecha_pedido DESC, id_pedido DESC", Map.of(), OrderRepository::mapOrder);
+    }
+
     public List<OrderLine> lines(int orderId) {
         return jdbc.query("SELECT * FROM detalle_pedido WHERE id_pedido = :pedido ORDER BY id_detalle", Map.of("pedido", orderId),
                 OrderRepository::mapLine);
