@@ -12,6 +12,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.edu.utp.omnimelody.catalog.ProductRepository;
 import pe.edu.utp.omnimelody.catalog.ProductView;
+import pe.edu.utp.omnimelody.order.OrderRepository;
+import pe.edu.utp.omnimelody.order.OrderViews.Order;
 import pe.edu.utp.omnimelody.order.OrderViews.OrderLine;
 import pe.edu.utp.omnimelody.shared.error.ForbiddenException;
 
@@ -26,18 +28,20 @@ public class DownloadService {
     private final PurchaseRepository purchases;
     private final ProductRepository products;
     private final ProtectedFileStore files;
+    private final OrderRepository orders;
     private final Clock clock;
 
     public DownloadService(DownloadRepository downloads, PurchaseRepository purchases, ProductRepository products,
-                           ProtectedFileStore files, Clock clock) {
+                           ProtectedFileStore files, OrderRepository orders, Clock clock) {
         this.downloads = downloads;
         this.purchases = purchases;
         this.products = products;
         this.files = files;
+        this.orders = orders;
         this.clock = clock;
     }
 
-    public record OwnedItem(OrderLine detalle, ProductView producto, int descargas) {
+    public record OwnedItem(OrderLine detalle, Order pedido, ProductView producto, int descargas) {
     }
 
     public record DownloadFile(String fileName, Resource content) {
@@ -48,7 +52,9 @@ public class DownloadService {
         Map<Integer, ProductView> byId = products.findByIds(owned.stream().map(OrderLine::idProducto).distinct().toList()).stream()
                 .collect(Collectors.toMap(ProductView::id, Function.identity()));
         Map<Integer, Integer> counts = downloads.countsByLine(userId);
-        return owned.stream().map(l -> new OwnedItem(l, byId.get(l.idProducto()), counts.getOrDefault(l.id(), 0))).toList();
+        Map<Integer, Order> ordersById = orders.findByUser(userId).stream().collect(Collectors.toMap(Order::id, Function.identity()));
+        return owned.stream().map(l -> new OwnedItem(l, ordersById.get(l.idPedido()), byId.get(l.idProducto()),
+                counts.getOrDefault(l.id(), 0))).toList();
     }
 
     @Transactional
