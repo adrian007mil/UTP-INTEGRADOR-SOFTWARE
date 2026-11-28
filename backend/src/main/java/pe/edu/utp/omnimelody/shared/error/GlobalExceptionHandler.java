@@ -21,16 +21,10 @@ public class GlobalExceptionHandler {
     private static final String VALIDATION_CODE = "ValidationError";
     private static final String FORM_MESSAGE = "Revisa los datos del formulario";
 
-    @ExceptionHandler(ValidationException.class)
-    ResponseEntity<ApiError> handleValidation(ValidationException ex) {
-        log.info("Validación rechazada: {} campos={}", ex.getMessage(), ex.fields().keySet());
-        return respond(ex.status(), new ApiError(ex.code(), ex.getMessage(), ex.fields()));
-    }
-
     @ExceptionHandler(DomainException.class)
     ResponseEntity<ApiError> handleDomain(DomainException ex) {
-        log.info("Regla de negocio: {} {}", ex.code(), ex.getMessage());
-        return respond(ex.status(), ApiError.of(ex.code(), ex.getMessage()));
+        log.info("Regla de negocio: {} {} detalles={}", ex.code(), ex.getMessage(), ex.details().keySet());
+        return respond(ex.status(), new ApiError(ex.code(), ex.getMessage(), ex.details()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

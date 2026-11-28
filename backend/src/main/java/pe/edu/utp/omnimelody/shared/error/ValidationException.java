@@ -16,7 +16,8 @@ public class ValidationException extends DomainException {
         this(message, Map.of());
     }
 
-    public Map<String, String> fields() {
+    @Override
+    public Map<String, String> details() {
         return fields;
     }
 
