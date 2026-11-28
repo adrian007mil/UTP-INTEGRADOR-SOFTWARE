@@ -1,6 +1,7 @@
 package pe.edu.utp.omnimelody.order;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 import pe.edu.utp.omnimelody.cart.CartView;
@@ -46,8 +47,13 @@ public class CheckoutChecks {
         }
     }
 
+    public static final String PHYSICAL = "FISICO";
+    public static final String DIGITAL = "DIGITAL";
+    public static final String MIXED = "MIXTO";
+    public static final List<String> PURCHASE_TYPES = List.of(PHYSICAL, DIGITAL, MIXED);
+
     public static String purchaseType(CartView cart) {
         boolean digital = cart.lines().stream().anyMatch(l -> !l.producto().isPhysical());
-        return cart.tieneFisicos() ? (digital ? "MIXTO" : "FISICO") : "DIGITAL";
+        return cart.tieneFisicos() ? (digital ? MIXED : PHYSICAL) : DIGITAL;
     }
 }

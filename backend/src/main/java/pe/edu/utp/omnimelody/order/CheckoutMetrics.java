@@ -20,6 +20,17 @@ public class CheckoutMetrics {
         this.checkoutTimer = Timer.builder("omnimelody.checkout.duracion")
                 .description("Tiempo de procesamiento de un checkout, de la validación a la confirmación")
                 .publishPercentileHistogram().register(registry);
+        registerAtZero();
+    }
+
+    /** Prometheus mide increase() entre dos muestras: un contador que nace con su primer evento lo perdería. */
+    private void registerAtZero() {
+        for (PaymentMethod method : PaymentMethod.values()) {
+            for (PaymentStatus status : PaymentStatus.values()) {
+                paymentCounter(method, status);
+            }
+        }
+        CheckoutChecks.PURCHASE_TYPES.forEach(this::orderCounter);
     }
 
     public <T> T time(Supplier<T> checkout) {
@@ -27,12 +38,20 @@ public class CheckoutMetrics {
     }
 
     public void paymentResult(PaymentMethod method, PaymentStatus status) {
-        Counter.builder("omnimelody.pagos").description("Intentos de pago por método y resultado")
-                .tag("metodo", method.name()).tag("resultado", status.name()).register(registry).increment();
+        paymentCounter(method, status).increment();
     }
 
     public void orderCreated(String tipoCompra) {
-        Counter.builder("omnimelody.pedidos.creados").description("Pedidos registrados por tipo de compra")
-                .tag("tipo", tipoCompra).register(registry).increment();
+        orderCounter(tipoCompra).increment();
+    }
+
+    private Counter paymentCounter(PaymentMethod method, PaymentStatus status) {
+        return Counter.builder("omnimelody.pagos").description("Intentos de pago por método y resultado")
+                .tag("metodo", method.name()).tag("resultado", status.name()).register(registry);
+    }
+
+    private Counter orderCounter(String tipoCompra) {
+        return Counter.builder("omnimelody.pedidos.creados").description("Pedidos registrados por tipo de compra")
+                .tag("tipo", tipoCompra).register(registry);
     }
 }

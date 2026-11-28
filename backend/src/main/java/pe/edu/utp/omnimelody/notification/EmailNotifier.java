@@ -1,6 +1,5 @@
 package pe.edu.utp.omnimelody.notification;
 
-import io.micrometer.core.instrument.MeterRegistry;
 import java.util.List;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
@@ -31,10 +30,10 @@ public class EmailNotifier {
     private final OrderQueryService orders;
     private final ReceiptPdfRenderer pdf;
     private final MailProperties properties;
-    private final MeterRegistry metrics;
+    private final EmailMetrics metrics;
 
     public EmailNotifier(EmailSender sender, UserRepository users, OrderQueryService orders, ReceiptPdfRenderer pdf,
-                         MailProperties properties, MeterRegistry metrics) {
+                         MailProperties properties, EmailMetrics metrics) {
         this.sender = sender;
         this.users = users;
         this.orders = orders;
@@ -46,7 +45,7 @@ public class EmailNotifier {
     @Async
     @TransactionalEventListener
     public void onPasswordReset(PasswordResetRequestedEvent event) {
-        deliver("recuperacion", event.userId(), () -> {
+        deliver(EmailMetrics.PASSWORD_RESET, event.userId(), () -> {
             UserAccount user = users.findById(event.userId()).orElseThrow();
             String link = properties.baseUrl() + "/#/restablecer/" + event.token();
             return EmailMessage.withoutAttachments(user.email(), "Restablece tu contraseña de OmniMelody",
@@ -57,7 +56,7 @@ public class EmailNotifier {
     @Async
     @TransactionalEventListener
     public void onOrderPaid(OrderPaidEvent event) {
-        deliver("confirmacion_compra", event.userId(), () -> {
+        deliver(EmailMetrics.ORDER_CONFIRMATION, event.userId(), () -> {
             ReceiptDocument doc = orders.receiptForSystem(event.receiptId());
             String number = doc.comprobante().serie() + "-" + doc.comprobante().numero();
             boolean hasDigital = doc.detalles().stream().anyMatch(l -> !l.isPhysical());
@@ -71,10 +70,10 @@ public class EmailNotifier {
     private void deliver(String type, int userId, Supplier<EmailMessage> build) {
         try {
             sender.send(build.get());
-            metrics.counter("omnimelody.correos", "tipo", type, "resultado", "enviado").increment();
+            metrics.sent(type);
             log.info("Correo enviado tipo={} idUsuario={}", type, userId);
         } catch (RuntimeException e) {
-            metrics.counter("omnimelody.correos", "tipo", type, "resultado", "fallido").increment();
+            metrics.failed(type);
             log.error("No se pudo enviar el correo tipo={} idUsuario={}", type, userId, e);
         }
     }
