@@ -13,8 +13,6 @@ import pe.edu.utp.omnimelody.address.AddressService;
 import pe.edu.utp.omnimelody.cart.CartRepository;
 import pe.edu.utp.omnimelody.cart.CartService;
 import pe.edu.utp.omnimelody.cart.CartView;
-import pe.edu.utp.omnimelody.inventory.InventoryRepository;
-import pe.edu.utp.omnimelody.inventory.StockLevel;
 import pe.edu.utp.omnimelody.mailbox.MailboxService;
 import pe.edu.utp.omnimelody.order.OrderViews.CheckoutResult;
 import pe.edu.utp.omnimelody.order.OrderViews.OrderLine;
@@ -26,7 +24,6 @@ import pe.edu.utp.omnimelody.payment.PaymentResult;
 import pe.edu.utp.omnimelody.pricing.Money;
 import pe.edu.utp.omnimelody.pricing.OrderTotals;
 import pe.edu.utp.omnimelody.pricing.ShippingPolicy;
-import pe.edu.utp.omnimelody.shared.error.ConflictException;
 import pe.edu.utp.omnimelody.shared.error.ValidationException;
 
 /**
@@ -41,7 +38,7 @@ public class CheckoutService {
     private final CartService cartService;
     private final CartRepository carts;
     private final AddressService addresses;
-    private final InventoryRepository inventory;
+    private final CheckoutChecks checks;
     private final PaymentGateway gateway;
     private final OrderRepository orders;
     private final BillingRepository billing;
@@ -50,13 +47,13 @@ public class CheckoutService {
     private final CheckoutMetrics metrics;
     private final Clock clock;
 
-    public CheckoutService(CartService cartService, CartRepository carts, AddressService addresses, InventoryRepository inventory,
+    public CheckoutService(CartService cartService, CartRepository carts, AddressService addresses, CheckoutChecks checks,
                            PaymentGateway gateway, OrderRepository orders, BillingRepository billing, FulfillmentService fulfillment,
                            MailboxService mailbox, CheckoutMetrics metrics, Clock clock) {
         this.cartService = cartService;
         this.carts = carts;
         this.addresses = addresses;
-        this.inventory = inventory;
+        this.checks = checks;
         this.gateway = gateway;
         this.orders = orders;
         this.billing = billing;
@@ -77,11 +74,11 @@ public class CheckoutService {
         Instant now = clock.instant();
         carts.lock(userId, now);
         CartView cart = cartService.get(userId);
-        assertReady(cart);
+        checks.assertReady(cart);
         Address address = shippingAddress(cart, request.idDireccion(), userId);
-        assertStock(cart);
+        checks.assertStock(cart);
         OrderTotals totals = OrderTotals.compute(cart.priced(), ShippingPolicy.cost(cart.priced(), address == null ? null : address.departamento()));
-        assertTotalUnchanged(request.totalEsperado(), totals);
+        checks.assertTotalUnchanged(request.totalEsperado(), totals);
 
         PaymentResult payment = gateway.authorize(method, request.detallesPago(), totals.total());
         metrics.paymentResult(method, payment.estado());
@@ -89,7 +86,7 @@ public class CheckoutService {
             log.info("Pago rechazado metodo={} motivo={}", method, payment.respuesta());
             throw new PaymentDeclinedException(payment.respuesta());
         }
-        String tipoCompra = purchaseType(cart);
+        String tipoCompra = CheckoutChecks.purchaseType(cart);
         int orderId = orders.insert(new OrderRepository.NewOrder(userId, address == null ? null : address.id(), tipoCompra,
                 cart.tieneFisicos() ? "DOMICILIO" : "DIGITAL", method, receipt, totals, now));
         cart.lines().forEach(l -> orders.insertLine(orderId, toOrderLine(orderId, l)));
@@ -101,15 +98,6 @@ public class CheckoutService {
         return new CheckoutResult(orders.findById(orderId).orElseThrow(), issued);
     }
 
-    private static void assertReady(CartView cart) {
-        if (cart.lines().isEmpty()) {
-            throw new ConflictException("Tu carrito está vacío");
-        }
-        cart.lines().stream().filter(l -> l.problema() != null).findFirst().ifPresent(l -> {
-            throw new ConflictException("Revisa tu carrito: " + l.producto().nombre() + " — " + l.problema());
-        });
-    }
-
     private Address shippingAddress(CartView cart, Integer idDireccion, int userId) {
         if (!cart.tieneFisicos()) {
             return null;
@@ -118,28 +106,6 @@ public class CheckoutService {
             throw new ValidationException("Elige una dirección de envío", Map.of("idDireccion", "Elige una dirección de envío"));
         }
         return addresses.get(idDireccion, userId);
-    }
-
-    /** Relee el stock con las filas bloqueadas: lo que mostró el carrito pudo cambiar por otra compra. */
-    private void assertStock(CartView cart) {
-        Map<Integer, StockLevel> levels = inventory.lock(cart.lines().stream()
-                .filter(l -> l.producto().isPhysical()).map(l -> l.producto().id()).toList());
-        cart.lines().stream().filter(l -> l.producto().isPhysical())
-                .filter(l -> levels.getOrDefault(l.producto().id(), new StockLevel(0, 0)).stock() < l.cantidad())
-                .findFirst().ifPresent(l -> {
-                    throw new ConflictException("Stock insuficiente para el producto " + l.producto().nombre() + ". Por favor, actualiza tu carrito");
-                });
-    }
-
-    private static void assertTotalUnchanged(BigDecimal expected, OrderTotals totals) {
-        if (expected != null && Money.round(expected).compareTo(totals.total()) != 0) {
-            throw new ConflictException("El total de tu pedido cambió; revisa el resumen antes de pagar");
-        }
-    }
-
-    private static String purchaseType(CartView cart) {
-        boolean digital = cart.lines().stream().anyMatch(l -> !l.producto().isPhysical());
-        return cart.tieneFisicos() ? (digital ? "MIXTO" : "FISICO") : "DIGITAL";
     }
 
     private static OrderLine toOrderLine(int orderId, CartView.Line l) {
