@@ -63,6 +63,10 @@ public class UserRepository {
         return id;
     }
 
+    public void updatePassword(int id, String hash) {
+        jdbc.update("UPDATE usuario SET contrasena_hash = :hash WHERE id_usuario = :id", Map.of("hash", hash, "id", id));
+    }
+
     public void touchLastAccess(int id, Instant now) {
         jdbc.update("UPDATE usuario SET ultimo_acceso = :fecha WHERE id_usuario = :id",
                 Map.of("fecha", Timestamp.from(now), "id", id));

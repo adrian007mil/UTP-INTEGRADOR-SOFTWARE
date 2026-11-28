@@ -20,8 +20,8 @@ public record RegistrationRequest(
         @Pattern(regexp = "^[a-zA-Z0-9._]{4,20}$", message = "Usa de 4 a 20 letras, números, punto o guion bajo") String usuario,
         @Pattern(regexp = "^(9\\d{8})?$", message = "El celular debe tener 9 dígitos y empezar con 9") String telefono,
         @NotNull(message = "La contraseña es obligatoria")
-        @Size(min = 8, max = 72, message = "La contraseña debe tener entre 8 y 72 caracteres")
-        @Pattern(regexp = "^(?=.*[a-zA-Z])(?=.*\\d).*$", message = "La contraseña debe combinar letras y números") String contrasena,
+        @Size(min = PasswordPolicy.MIN_LENGTH, max = PasswordPolicy.MAX_LENGTH, message = PasswordPolicy.LENGTH_MESSAGE)
+        @Pattern(regexp = PasswordPolicy.PATTERN, message = PasswordPolicy.PATTERN_MESSAGE) String contrasena,
         String confirmacion) {
 
     public RegistrationRequest {
@@ -34,7 +34,7 @@ public record RegistrationRequest(
     }
 
     // Sin @JsonIgnore: Jackson lo aplicaría también al componente "confirmacion" y lo leería siempre nulo.
-    @AssertTrue(message = "Las contraseñas no coinciden")
+    @AssertTrue(message = PasswordPolicy.MISMATCH_MESSAGE)
     public boolean isConfirmacion() {
         return contrasena != null && contrasena.equals(confirmacion);
     }

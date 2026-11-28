@@ -20,7 +20,8 @@ public class CurrentUserResolver implements HandlerMethodArgumentResolver {
 
     @Override
     public boolean supportsParameter(MethodParameter parameter) {
-        return parameter.hasParameterAnnotation(CurrentUser.class) && parameter.getParameterType() == UserView.class;
+        boolean annotated = parameter.hasParameterAnnotation(CurrentUser.class) || parameter.hasParameterAnnotation(CurrentAdmin.class);
+        return annotated && parameter.getParameterType() == UserView.class;
     }
 
     @Override
@@ -29,6 +30,6 @@ public class CurrentUserResolver implements HandlerMethodArgumentResolver {
         UserView user = auth.authenticate(BearerToken.from(webRequest.getNativeRequest(HttpServletRequest.class)));
         // Los logs de esta petición quedan asociados al usuario (solo el id, nunca datos personales).
         MDC.put("userId", String.valueOf(user.id()));
-        return user;
+        return parameter.hasParameterAnnotation(CurrentAdmin.class) ? auth.requireAdmin(user) : user;
     }
 }

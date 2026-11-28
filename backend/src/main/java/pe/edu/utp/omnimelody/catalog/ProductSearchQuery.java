@@ -1,11 +1,10 @@
 package pe.edu.utp.omnimelody.catalog;
 
-import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
+import pe.edu.utp.omnimelody.shared.TextNormalizer;
 
 /**
  * Traduce los criterios del catálogo a una cláusula WHERE con parámetros nombrados.
@@ -47,14 +46,8 @@ public final class ProductSearchQuery {
         return Map.copyOf(params);
     }
 
-    /** Minúsculas y sin tildes, igual que normalizeText del frontend. */
-    static String normalize(String text) {
-        String decomposed = Normalizer.normalize(text, Normalizer.Form.NFD);
-        return decomposed.replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT).trim();
-    }
-
     private void addText(String texto) {
-        String normalized = texto == null ? "" : normalize(texto);
+        String normalized = TextNormalizer.normalize(texto);
         if (normalized.isEmpty()) {
             return;
         }

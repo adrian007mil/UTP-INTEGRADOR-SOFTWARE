@@ -34,6 +34,11 @@ public class SessionRepository {
         jdbc.update("DELETE FROM sesion WHERE token = :token", Map.of("token", tokenHash));
     }
 
+    /** Cierra todas las sesiones de una cuenta: tras cambiar la contraseña o desactivar al usuario. */
+    public void deleteByUser(int userId) {
+        jdbc.update("DELETE FROM sesion WHERE id_usuario = :usuario", Map.of("usuario", userId));
+    }
+
     /** Lo usa la tarea de mantenimiento que limpia sesiones vencidas. */
     public int deleteExpired(Instant now) {
         return jdbc.update("DELETE FROM sesion WHERE fecha_expiracion <= :ahora", Map.of("ahora", Timestamp.from(now)));
