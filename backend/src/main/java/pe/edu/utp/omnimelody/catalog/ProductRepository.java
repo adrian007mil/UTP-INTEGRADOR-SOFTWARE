@@ -1,5 +1,6 @@
 package pe.edu.utp.omnimelody.catalog;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -38,6 +39,14 @@ public class ProductRepository {
         ProductSearchQuery query = ProductSearchQuery.from(criteria);
         String sql = BASE_SELECT + " WHERE " + query.where() + " ORDER BY " + query.orderBy();
         return jdbc.query(sql, query.params(), mapper);
+    }
+
+    /** Incluye productos dados de baja: el carrito debe poder decir "ya no está disponible". */
+    public List<ProductView> findByIds(Collection<Integer> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.query(BASE_SELECT + " WHERE p.id_producto IN (:ids)", Map.of("ids", ids), mapper);
     }
 
     public Optional<ProductView> findActiveById(int id) {
