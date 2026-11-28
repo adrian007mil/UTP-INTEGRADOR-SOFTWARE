@@ -1,0 +1,24 @@
+# Entorno local: MySQL 8 para la aplicación. Uso: docker compose up -d
+# Las credenciales salen de .env (copia .env.example); nunca se escriben aquí.
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: omnimelody-mysql
+    environment:
+      MYSQL_DATABASE: tienda_musical
+      MYSQL_USER: ${DB_USER:?Falta DB_USER en .env}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Falta MYSQL_ROOT_PASSWORD en .env}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci", "--event-scheduler=ON"]
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p\"$$MYSQL_ROOT_PASSWORD\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mysql-data:
