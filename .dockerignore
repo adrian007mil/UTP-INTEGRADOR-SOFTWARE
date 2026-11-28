@@ -1,0 +1,10 @@
+.git
+.env
+node_modules
+backend/target
+backend/logs
+logs
+docs
+tests
+tools
+*.docx
