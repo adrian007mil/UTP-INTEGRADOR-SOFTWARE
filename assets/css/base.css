@@ -272,3 +272,8 @@ a.button {
 [hidden] {
   display:none !important;
 }
+
+/* With a server there is no demo data to reset (see main.js). */
+html[data-modo="api"] [data-reset-demo] {
+  display:none !important;
+}

@@ -19,7 +19,7 @@ function metrics(kpis) {
 function rangeForm({ desde, hasta }) {
   return html`<form class="admin-filters range-form" id="rangeForm"><label class="filter-select"><span>Desde</span><input type="date" name="desde" value="${desde}"></label>
     <label class="filter-select"><span>Hasta</span><input type="date" name="hasta" value="${hasta}"></label>
-    <button class="button button-outline" type="submit">Aplicar</button><button class="button button-dark" type="button" id="exportCsv">Descargar reporte CSV ↓</button></form>`;
+    <button class="button button-outline" type="submit">Aplicar</button><button class="button button-dark" type="button" id="exportCsv">Descargar reporte ↓</button></form>`;
 }
 
 function alertsBlock(alertas) {
@@ -37,7 +37,9 @@ function recentBlock(recientes) {
 }
 
 function downloadText(nombreArchivo, contenido) {
-  const url = URL.createObjectURL(new Blob([contenido], { type: 'text/csv;charset=utf-8' }));
+  // With a server the report arrives as an Excel Blob; offline it is CSV text built in the browser.
+  const blob = contenido instanceof Blob ? contenido : new Blob([contenido], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
   const link = Object.assign(document.createElement('a'), { href: url, download: nombreArchivo });
   document.body.append(link);
   link.click();

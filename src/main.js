@@ -2,6 +2,8 @@ import { resolveBrowserStorage } from './infra/storage.js';
 import { browserRandom } from './infra/crypto.js';
 import { StorageCorruptedError } from './core/errors.js';
 import { startContainer } from './services/bootstrap.js';
+import { detectRuntime } from './services/runtime-mode.js';
+import { createApiContainer } from './services/api/api-container.js';
 import { createStore } from './infra/store.js';
 import { createRouter } from './ui/router.js';
 import { createToast } from './ui/toast.js';
@@ -60,14 +62,23 @@ function startApp(container, ui) {
   return router.start();
 }
 
+async function localContainer(browser, ui) {
+  const deps = { now: () => new Date(), random: browserRandom, wait: ms => new Promise(resolve => setTimeout(resolve, ms)) };
+  const { container, persistent } = await startContainer({ ...browser, ...deps });
+  if (!persistent) ui.toast(NOT_PERSISTENT_MESSAGE);
+  return container;
+}
+
 async function boot(ui) {
   const browser = resolveBrowserStorage(window);
   bindRecoveryAction(browser.storage);
   setHtml($('#siteFooter'), footerView());
   try {
-    const deps = { now: () => new Date(), random: browserRandom, wait: ms => new Promise(resolve => setTimeout(resolve, ms)) };
-    const { container, persistent } = await startContainer({ ...browser, ...deps });
-    if (!persistent) ui.toast(NOT_PERSISTENT_MESSAGE);
+    const runtime = await detectRuntime();
+    document.documentElement.dataset.modo = runtime.modo;
+    const container = runtime.modo === 'api'
+      ? createApiContainer({ storage: browser.storage, apiBase: runtime.apiBase })
+      : await localContainer(browser, ui);
     return startApp(container, ui);
   } catch (error) {
     if (error instanceof StorageCorruptedError) return ui.renderPage(recoveryView());

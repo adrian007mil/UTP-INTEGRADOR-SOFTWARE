@@ -20,7 +20,7 @@ export function createPreferencesService({ collections, services }) {
   }
 
   async function toggleFavorite(idProducto) {
-    const producto = await collections.productos.findById(idProducto);
+    const producto = await services.catalog.getProduct(idProducto);
     const prefs = await record();
     const favoritos = toggled(prefs.favoritos, producto.id);
     await save(prefs, { favoritos });
@@ -28,7 +28,7 @@ export function createPreferencesService({ collections, services }) {
   }
 
   async function toggleCompare(idProducto) {
-    const producto = await collections.productos.findById(idProducto);
+    const producto = await services.catalog.getProduct(idProducto);
     if (producto.tipoProducto !== 'FISICO') throw new ValidationError('Solo puedes comparar instrumentos');
     const prefs = await record();
     if (!prefs.comparar.includes(producto.id) && prefs.comparar.length >= MAX_COMPARE) throw new ConflictError(`Puedes comparar hasta ${MAX_COMPARE} instrumentos`);
@@ -43,7 +43,7 @@ export function createPreferencesService({ collections, services }) {
   }
 
   async function toggleChapter(idProducto, indice) {
-    const producto = await collections.productos.findById(idProducto);
+    const producto = await services.catalog.getProduct(idProducto);
     if (!(await services.downloads.hasAccess(producto.id))) throw new ForbiddenError('Compra el curso para registrar tu avance');
     const index = Number(indice);
     if (!Number.isInteger(index) || index < 0 || index >= (producto.capitulos?.length ?? 0)) throw new ValidationError('Capítulo inválido');
@@ -53,7 +53,7 @@ export function createPreferencesService({ collections, services }) {
   }
 
   async function progress(idProducto) {
-    return progressOf(await record(), await collections.productos.findById(idProducto));
+    return progressOf(await record(), await services.catalog.getProduct(idProducto));
   }
 
   return {
