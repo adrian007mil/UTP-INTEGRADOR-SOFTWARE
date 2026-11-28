@@ -1,0 +1,6 @@
+[
+  {
+    "targets": ["tu-app.up.railway.app"],
+    "labels": { "entorno": "produccion" }
+  }
+]

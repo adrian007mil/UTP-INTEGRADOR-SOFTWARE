@@ -1,5 +1,7 @@
-# Entorno local: MySQL 8 para la aplicación. Uso: docker compose up -d
-# Las credenciales salen de .env (copia .env.example); nunca se escriben aquí.
+# Entorno local de OmniMelody. Las credenciales salen de .env (copia .env.example); nunca se escriben aquí.
+#   docker compose up -d                        -> solo MySQL (la app se corre con java -jar)
+#   docker compose --profile app up -d          -> MySQL + la aplicación en contenedor
+#   docker compose --profile monitoreo up -d    -> MySQL + Prometheus (9090) + Grafana (3000)
 services:
   mysql:
     image: mysql:8.4
@@ -20,5 +22,70 @@ services:
       timeout: 5s
       retries: 10
 
+  app:
+    profiles: ["app"]
+    build: .
+    container_name: omnimelody-app
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/tienda_musical?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8080}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+      MONITORING_TOKEN: ${MONITORING_TOKEN:-}  # el perfil prod no arranca sin él (fail fast)
+      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      MAIL_HOST: ${MAIL_HOST:-smtp-relay.brevo.com}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USER: ${MAIL_USER:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+    ports:
+      - "8080:8080"
+    volumes:
+      - app-logs:/app/logs
+
+  prometheus:
+    profiles: ["monitoreo"]
+    image: prom/prometheus:v3.5.0
+    container_name: omnimelody-prometheus
+    # El token se escribe en un archivo al arrancar para no dejarlo en prometheus.yml ni en el repositorio.
+    entrypoint: ["/bin/sh", "-c", "printf '%s' \"$$MONITORING_TOKEN\" > /prometheus/monitoring-token && exec /bin/prometheus --config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/prometheus --storage.tsdb.retention.time=15d --web.enable-lifecycle"]
+    environment:
+      MONITORING_TOKEN: ${MONITORING_TOKEN:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alertas.yml:/etc/prometheus/alertas.yml:ro
+      - ./monitoring/prometheus/objetivos:/etc/prometheus/objetivos:ro
+      - prometheus-data:/prometheus
+
+  grafana:
+    profiles: ["monitoreo"]
+    image: grafana/grafana:12.1.0
+    container_name: omnimelody-grafana
+    depends_on:
+      - prometheus
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-cambia-esta-clave-grafana}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/omnimelody.json
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+
 volumes:
   mysql-data:
+  app-logs:
+  prometheus-data:
+  grafana-data:

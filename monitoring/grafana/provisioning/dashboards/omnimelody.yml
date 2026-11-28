@@ -1,0 +1,9 @@
+# Carga los tableros versionados en monitoring/grafana/dashboards (carpeta "OmniMelody").
+apiVersion: 1
+providers:
+  - name: omnimelody
+    folder: OmniMelody
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards

@@ -1,0 +1,38 @@
+# Prometheus de OmniMelody: lee /actuator/prometheus cada 15 s y evalúa las reglas de alertas.yml.
+# El token (MONITORING_TOKEN) lo escribe docker-compose en /prometheus/monitoring-token al arrancar.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    sistema: omnimelody
+
+rule_files:
+  - /etc/prometheus/alertas.yml
+
+scrape_configs:
+  # Aplicación corriendo en la PC (java -jar o el servicio "app" de docker compose).
+  - job_name: omnimelody-local
+    metrics_path: /actuator/prometheus
+    authorization:
+      type: Bearer
+      credentials_file: /prometheus/monitoring-token
+    static_configs:
+      - targets: ["host.docker.internal:8080"]
+        labels:
+          entorno: local
+
+  # Aplicación publicada en Railway. El dominio va en objetivos/produccion.json (copia ejemplo-produccion.json).
+  - job_name: omnimelody-produccion
+    metrics_path: /actuator/prometheus
+    scheme: https
+    authorization:
+      type: Bearer
+      credentials_file: /prometheus/monitoring-token
+    file_sd_configs:
+      - files: ["/etc/prometheus/objetivos/produccion*.json"]
+        refresh_interval: 1m
+
+  # Prometheus también se vigila a sí mismo.
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

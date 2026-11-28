@@ -1,0 +1,105 @@
+# Reglas de alerta de OmniMelody. Los umbrales salen del plan de monitoreo (docs/monitoreo.md).
+# severidad: critica = atender de inmediato; advertencia = revisar en el día; info = tarea operativa.
+groups:
+  - name: omnimelody-disponibilidad
+    rules:
+      - alert: AplicacionCaida
+        expr: up{job=~"omnimelody-.*"} == 0
+        for: 1m
+        labels: { severidad: critica }
+        annotations:
+          resumen: "OmniMelody no responde en {{ $labels.entorno }}"
+          accion: "Revisar logs del despliegue y /actuator/health; reiniciar si la base de datos está disponible."
+
+      - alert: ErroresDeServidorAltos
+        expr: |
+          sum by (entorno) (rate(http_server_requests_seconds_count{status=~"5..", uri!~"/actuator.*"}[5m]))
+            / sum by (entorno) (rate(http_server_requests_seconds_count{uri!~"/actuator.*"}[5m])) > 0.05
+        for: 5m
+        labels: { severidad: critica }
+        annotations:
+          resumen: "Más del 5 % de las peticiones terminan en error 5xx"
+          accion: "Buscar en el log JSON las líneas level=ERROR con el mismo requestId."
+
+      - alert: ErroresEnLogs
+        expr: sum by (entorno) (increase(logback_events_total{level="error"}[5m])) > 0
+        labels: { severidad: advertencia }
+        annotations:
+          resumen: "Se registraron {{ $value | printf \"%.0f\" }} errores en el log en 5 minutos"
+          accion: "Revisar logs/omnimelody.json filtrando level=ERROR."
+
+  - name: omnimelody-rendimiento
+    rules:
+      # RNF-01: el objetivo es responder en menos de 1 s; por encima de 2.5 s la experiencia ya es mala.
+      - alert: LatenciaAlta
+        expr: |
+          histogram_quantile(0.95, sum by (le, entorno) (
+            rate(http_server_requests_seconds_bucket{uri!~"/actuator.*"}[5m]))) > 1
+        for: 5m
+        labels: { severidad: advertencia }
+        annotations:
+          resumen: "El percentil 95 de respuesta supera 1 s ({{ $value | printf \"%.2f\" }} s)"
+          accion: "Ver en Grafana qué ruta es la más lenta y revisar conexiones del pool y CPU."
+
+      - alert: LatenciaCritica
+        expr: |
+          histogram_quantile(0.95, sum by (le, entorno) (
+            rate(http_server_requests_seconds_bucket{uri!~"/actuator.*"}[5m]))) > 2.5
+        for: 5m
+        labels: { severidad: critica }
+        annotations:
+          resumen: "El percentil 95 de respuesta supera 2.5 s"
+          accion: "Escalar recursos en Railway o revisar consultas lentas de MySQL."
+
+      - alert: PoolDeConexionesSaturado
+        expr: max by (entorno) (hikaricp_connections_pending) > 0
+        for: 2m
+        labels: { severidad: advertencia }
+        annotations:
+          resumen: "Hay peticiones esperando una conexión libre a MySQL"
+          accion: "Revisar consultas lentas o subir spring.datasource.hikari.maximum-pool-size."
+
+      - alert: MemoriaHeapAlta
+        expr: |
+          sum by (entorno) (jvm_memory_used_bytes{area="heap"})
+            / sum by (entorno) (jvm_memory_max_bytes{area="heap"} > 0) > 0.9
+        for: 10m
+        labels: { severidad: advertencia }
+        annotations:
+          resumen: "La JVM usa más del 90 % del heap"
+          accion: "Revisar fugas de memoria o asignar más memoria al contenedor."
+
+  - name: omnimelody-negocio
+    rules:
+      - alert: PagosRechazadosAltos
+        expr: |
+          sum by (entorno) (increase(omnimelody_pagos_total{resultado="RECHAZADO"}[30m]))
+            / sum by (entorno) (increase(omnimelody_pagos_total[30m])) > 0.3
+          and sum by (entorno) (increase(omnimelody_pagos_total[30m])) >= 5
+        labels: { severidad: advertencia }
+        annotations:
+          resumen: "Más del 30 % de los pagos de la última media hora fueron rechazados"
+          accion: "Comprobar la pasarela de pagos y los motivos de rechazo en el log."
+
+      - alert: CorreosFallando
+        expr: sum by (entorno) (increase(omnimelody_correos_total{resultado="fallido"}[15m])) > 0
+        labels: { severidad: advertencia }
+        annotations:
+          resumen: "No se pudieron enviar correos en los últimos 15 minutos"
+          accion: "Revisar credenciales SMTP de Brevo (MAIL_USER / MAIL_PASSWORD) y la cuota diaria."
+
+      - alert: StockBajoSinAtender
+        expr: max by (entorno) (omnimelody_inventario_alertas_pendientes) > 0
+        for: 24h
+        labels: { severidad: info }
+        annotations:
+          resumen: "{{ $value }} alertas de stock bajo llevan más de un día sin atender"
+          accion: "Reponer inventario y marcar la alerta como atendida en el panel de administración."
+
+      - alert: TransferenciasSinConfirmar
+        expr: max by (entorno) (omnimelody_pedidos_pendientes_pago) > 5
+        for: 1h
+        labels: { severidad: info }
+        annotations:
+          resumen: "Hay {{ $value }} pedidos por transferencia esperando confirmación"
+          accion: "Validar los depósitos y confirmar los pedidos desde Administración > Pedidos."
