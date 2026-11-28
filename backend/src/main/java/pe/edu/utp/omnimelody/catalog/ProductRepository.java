@@ -41,6 +41,11 @@ public class ProductRepository {
         return jdbc.query(sql, query.params(), mapper);
     }
 
+    /** Todo el catálogo, incluidos los deshabilitados: lo usa la administración. */
+    public List<ProductView> findAll() {
+        return jdbc.query(BASE_SELECT + " ORDER BY p.id_producto", Map.of(), mapper);
+    }
+
     /** Incluye productos dados de baja: el carrito debe poder decir "ya no está disponible". */
     public List<ProductView> findByIds(Collection<Integer> ids) {
         if (ids.isEmpty()) {
