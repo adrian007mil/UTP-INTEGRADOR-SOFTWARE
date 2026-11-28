@@ -163,46 +163,56 @@ CREATE TABLE detalle_carrito (
 );
 
 CREATE TABLE direccion_envio (
-    id_direccion  INT           NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    id_usuario    INT           NOT NULL,
-    alias         VARCHAR(40)   NOT NULL,
-    destinatario  VARCHAR(120)  NOT NULL,
-    telefono      VARCHAR(15)   NOT NULL,
-    departamento  VARCHAR(40)   NOT NULL,
-    provincia     VARCHAR(60)   NOT NULL,
-    distrito      VARCHAR(60)   NOT NULL,
-    direccion     VARCHAR(200)  NOT NULL,
-    referencia    VARCHAR(200),
-    principal     BOOLEAN       NOT NULL DEFAULT FALSE,
-    estado        CHAR(1)       NOT NULL DEFAULT 'A',
+    id_direccion    INT           NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id_usuario      INT           NOT NULL,
+    alias           VARCHAR(30)   NOT NULL,
+    telefono        CHAR(9)       NOT NULL,
+    departamento    VARCHAR(40)   NOT NULL,
+    provincia       VARCHAR(60)   NOT NULL,
+    distrito        VARCHAR(60)   NOT NULL,
+    direccion       VARCHAR(150)  NOT NULL,
+    referencia      VARCHAR(100)  NOT NULL DEFAULT '',
+    predeterminada  BOOLEAN       NOT NULL DEFAULT FALSE,
+    -- Baja lógica: los pedidos antiguos siguen apuntando a la dirección con la que se enviaron.
+    estado          CHAR(1)       NOT NULL DEFAULT 'A',
     CONSTRAINT fk_direccion_usuario FOREIGN KEY (id_usuario) REFERENCES usuario (id_usuario)
 );
 
 CREATE TABLE pedido (
-    id_pedido      INT            NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    id_usuario     INT            NOT NULL,
-    id_direccion   INT            NULL,
-    tipo_compra    VARCHAR(10)    NOT NULL,
-    subtotal       DECIMAL(10, 2) NOT NULL,
-    igv            DECIMAL(10, 2) NOT NULL,
-    costo_envio    DECIMAL(10, 2) NOT NULL,
-    total          DECIMAL(10, 2) NOT NULL,
-    estado         VARCHAR(20)    NOT NULL,
-    observaciones  VARCHAR(300),
-    fecha_pedido   TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    id_pedido                INT            NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id_usuario               INT            NOT NULL,
+    id_direccion             INT            NULL,
+    tipo_compra              VARCHAR(10)    NOT NULL,
+    tipo_envio               VARCHAR(10)    NOT NULL,
+    metodo_pago              VARCHAR(15)    NOT NULL,
+    comprobante_tipo         VARCHAR(10)    NOT NULL,
+    comprobante_ruc          CHAR(11)       NULL,
+    comprobante_razon_social VARCHAR(150)   NULL,
+    subtotal                 DECIMAL(10, 2) NOT NULL,
+    igv                      DECIMAL(10, 2) NOT NULL,
+    costo_envio              DECIMAL(10, 2) NOT NULL,
+    total                    DECIMAL(10, 2) NOT NULL,
+    estado                   VARCHAR(20)    NOT NULL,
+    fecha_pedido             TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT ck_pedido_tipo CHECK (tipo_compra IN ('FISICO', 'DIGITAL', 'MIXTO')),
+    CONSTRAINT ck_pedido_estado CHECK (estado IN ('PENDIENTE_PAGO', 'PAGADO', 'CANCELADO')),
     CONSTRAINT fk_pedido_usuario FOREIGN KEY (id_usuario) REFERENCES usuario (id_usuario),
     CONSTRAINT fk_pedido_direccion FOREIGN KEY (id_direccion) REFERENCES direccion_envio (id_direccion)
 );
 CREATE INDEX ix_pedido_fecha ON pedido (fecha_pedido);
+CREATE INDEX ix_pedido_usuario_estado ON pedido (id_usuario, estado);
 
 CREATE TABLE detalle_pedido (
     id_detalle       INT            NOT NULL AUTO_INCREMENT PRIMARY KEY,
     id_pedido        INT            NOT NULL,
     id_producto      INT            NOT NULL,
+    -- Nombre y tipo copiados al vender: el comprobante no cambia si luego se edita el producto.
+    nombre           VARCHAR(120)   NOT NULL,
+    tipo_producto    VARCHAR(12)    NOT NULL,
     cantidad         INT            NOT NULL,
     precio_unitario  DECIMAL(10, 2) NOT NULL,
     subtotal         DECIMAL(10, 2) NOT NULL,
+    CONSTRAINT ck_detalle_cantidad CHECK (cantidad > 0),
     CONSTRAINT fk_dp_pedido FOREIGN KEY (id_pedido) REFERENCES pedido (id_pedido),
     CONSTRAINT fk_dp_producto FOREIGN KEY (id_producto) REFERENCES producto (id_producto)
 );
@@ -210,46 +220,51 @@ CREATE TABLE detalle_pedido (
 CREATE TABLE pago (
     id_pago         INT            NOT NULL AUTO_INCREMENT PRIMARY KEY,
     id_pedido       INT            NOT NULL,
-    metodo          VARCHAR(20)    NOT NULL,
+    metodo_pago     VARCHAR(15)    NOT NULL,
     monto           DECIMAL(10, 2) NOT NULL,
-    estado          VARCHAR(20)    NOT NULL,
-    codigo_operacion VARCHAR(40),
-    referencia      VARCHAR(40),
+    estado          VARCHAR(12)    NOT NULL,
+    id_transaccion  VARCHAR(20)    NOT NULL UNIQUE,
+    respuesta       VARCHAR(120)   NOT NULL,
     fecha_pago      TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT ck_pago_estado CHECK (estado IN ('APROBADO', 'PENDIENTE', 'RECHAZADO')),
     CONSTRAINT fk_pago_pedido FOREIGN KEY (id_pedido) REFERENCES pedido (id_pedido)
 );
 
 CREATE TABLE comprobante (
-    id_comprobante  INT            NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    id_pedido       INT            NOT NULL UNIQUE,
-    tipo            VARCHAR(10)    NOT NULL,
-    serie           CHAR(4)        NOT NULL,
-    numero          INT            NOT NULL,
-    documento       VARCHAR(11)    NOT NULL,
-    razon_social    VARCHAR(120),
-    total           DECIMAL(10, 2) NOT NULL,
-    fecha_emision   TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    id_comprobante     INT            NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id_pedido          INT            NOT NULL UNIQUE,
+    tipo               VARCHAR(10)    NOT NULL,
+    serie              CHAR(4)        NOT NULL,
+    numero             INT            NOT NULL,
+    documento_cliente  VARCHAR(11)    NOT NULL,
+    razon_social       VARCHAR(150)   NOT NULL,
+    monto              DECIMAL(10, 2) NOT NULL,
+    fecha_emision      TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT ck_comprobante_tipo CHECK (tipo IN ('BOLETA', 'FACTURA')),
     CONSTRAINT uq_comprobante_numero UNIQUE (serie, numero),
     CONSTRAINT fk_comprobante_pedido FOREIGN KEY (id_pedido) REFERENCES pedido (id_pedido)
 );
 
 -- ===== Módulo de Logística y Postventa =====
 CREATE TABLE envio (
-    id_envio        INT          NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    id_pedido       INT          NOT NULL UNIQUE,
-    id_direccion    INT          NOT NULL,
-    codigo_tracking VARCHAR(20)  NOT NULL UNIQUE,
-    estado          VARCHAR(12)  NOT NULL,
-    CONSTRAINT fk_envio_pedido FOREIGN KEY (id_pedido) REFERENCES pedido (id_pedido),
-    CONSTRAINT fk_envio_direccion FOREIGN KEY (id_direccion) REFERENCES direccion_envio (id_direccion)
+    id_envio            INT          NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id_pedido           INT          NOT NULL UNIQUE,
+    empresa             VARCHAR(60)  NOT NULL,
+    -- Se asigna al despachar (ENVIADO); mientras se prepara aún no existe.
+    codigo_seguimiento  VARCHAR(20)  NULL UNIQUE,
+    estado              VARCHAR(12)  NOT NULL,
+    fecha_envio         TIMESTAMP    NULL,
+    fecha_entrega       TIMESTAMP    NULL,
+    CONSTRAINT ck_envio_estado CHECK (estado IN ('PROCESANDO', 'ENVIADO', 'ENTREGADO')),
+    CONSTRAINT fk_envio_pedido FOREIGN KEY (id_pedido) REFERENCES pedido (id_pedido)
 );
 
 CREATE TABLE seguimiento_envio (
     id_seguimiento  INT           NOT NULL AUTO_INCREMENT PRIMARY KEY,
     id_envio        INT           NOT NULL,
     estado          VARCHAR(12)   NOT NULL,
-    comentario      VARCHAR(200),
-    fecha           TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    descripcion     VARCHAR(200)  NOT NULL,
+    fecha_registro  TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_seguimiento_envio FOREIGN KEY (id_envio) REFERENCES envio (id_envio)
 );
 
@@ -258,7 +273,7 @@ CREATE TABLE descarga (
     id_detalle      INT           NOT NULL,
     id_usuario      INT           NOT NULL,
     direccion_ip    VARCHAR(45)   NOT NULL,
-    agente_usuario  VARCHAR(255),
+    agente_usuario  VARCHAR(255)  NOT NULL DEFAULT '',
     fecha_descarga  TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_descarga_detalle FOREIGN KEY (id_detalle) REFERENCES detalle_pedido (id_detalle),
     CONSTRAINT fk_descarga_usuario FOREIGN KEY (id_usuario) REFERENCES usuario (id_usuario)
@@ -276,3 +291,16 @@ CREATE TABLE resena (
     CONSTRAINT fk_resena_producto FOREIGN KEY (id_producto) REFERENCES producto (id_producto),
     CONSTRAINT fk_resena_usuario FOREIGN KEY (id_usuario) REFERENCES usuario (id_usuario)
 );
+
+-- Notificaciones dentro de la cuenta (buzón). El correo real (RF-21) se envía además por SMTP.
+CREATE TABLE buzon_mensaje (
+    id_mensaje  INT           NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id_usuario  INT           NOT NULL,
+    asunto      VARCHAR(150)  NOT NULL,
+    cuerpo      VARCHAR(1000) NOT NULL,
+    enlace      VARCHAR(120)  NULL,
+    leido       BOOLEAN       NOT NULL DEFAULT FALSE,
+    fecha       TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_buzon_usuario FOREIGN KEY (id_usuario) REFERENCES usuario (id_usuario)
+);
+CREATE INDEX ix_buzon_usuario ON buzon_mensaje (id_usuario, leido);
