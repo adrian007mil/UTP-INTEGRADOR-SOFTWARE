@@ -120,6 +120,14 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <!-- Publica versión y fecha de compilación en /actuator/info: el tablero muestra qué build corre. -->
+                    <execution>
+                        <goals>
+                            <goal>build-info</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
             <!-- El frontend vive en la raíz del repositorio (también se publica en GitHub Pages);
                  se copia dentro del jar para que un solo artefacto sirva interfaz y API. -->
