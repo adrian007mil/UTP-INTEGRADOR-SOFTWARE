@@ -5,3 +5,4 @@ node_modules/
 backend/target/
 logs/
 monitoring/prometheus/objetivos/produccion.json
+backups/

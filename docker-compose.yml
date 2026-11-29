@@ -2,6 +2,7 @@
 #   docker compose up -d                        -> solo MySQL (la app se corre con java -jar)
 #   docker compose --profile app up -d          -> MySQL + la aplicación en contenedor
 #   docker compose --profile monitoreo up -d    -> MySQL + Prometheus (9090) + Grafana (3000)
+#   docker compose --profile mantenimiento up -d -> MySQL + contenedor de respaldos con cron (docs/mantenimiento.md)
 services:
   mysql:
     image: mysql:8.4
@@ -83,6 +84,26 @@ services:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
+
+  backup:
+    profiles: ["mantenimiento"]
+    build: ./mantenimiento
+    container_name: omnimelody-backup
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_HOST: mysql
+      DB_NAME: tienda_musical
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      # Solo lo usa la prueba semanal de restauración para crear y borrar su base temporal.
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      RETENCION_DIARIA: ${RETENCION_DIARIA:-7}
+      RETENCION_SEMANAL: ${RETENCION_SEMANAL:-4}
+      RESPALDO_AL_INICIAR: ${RESPALDO_AL_INICIAR:-si}
+    volumes:
+      - ./backups:/backups
 
 volumes:
   mysql-data:

@@ -1,0 +1,6 @@
+# Tareas del contenedor de mantenimiento (zona horaria TZ=America/Lima).
+MAILTO=""
+# min hora día mes día-semana  usuario  comando
+# La salida va al stdout del contenedor (PID 1) para verla con: docker compose logs backup
+0  2 * * *  root  /opt/omnimelody/backup.sh             > /proc/1/fd/1 2>&1
+30 4 * * 0  root  /opt/omnimelody/verificar-respaldo.sh > /proc/1/fd/1 2>&1
