@@ -25,7 +25,12 @@ export function chapterList(producto, { owned, completados = [], porcentaje = 0 
   });
   return html`<div class="lesson-chapters"><div class="chapters-heading"><span class="eyebrow">TEMARIO</span>
     <span>${owned ? `${completados.length} de ${producto.capitulos.length} completados` : 'Compra el curso para desbloquear todos los capítulos'}</span></div>
-    ${owned ? html`<span class="progress-track" aria-hidden="true"><b style="width:${porcentaje}%"></b></span>` : ''}<ol>${items}</ol></div>`;
+    ${owned ? html`<span class="progress-track" aria-hidden="true"><b data-progress="${porcentaje}"></b></span>` : ''}<ol>${items}</ol></div>`;
+}
+
+// La CSP bloquea los atributos style del HTML, pero no los estilos asignados desde JavaScript.
+function applyProgressBars(root) {
+  root.querySelectorAll('[data-progress]').forEach(bar => { bar.style.width = `${Number(bar.dataset.progress)}%`; });
 }
 
 function accessPanel(producto, detalle) {
@@ -58,6 +63,7 @@ export default {
         <p class="course-disclaimer">El video es una muestra externa de YouTube; los capítulos son la estructura propuesta por OmniMelody.</p></div></section>`;
   },
   mount(root, ctx) {
+    applyProgressBars(root);
     bindDownloadButtons(root, ctx);
     delegate(root, 'click', '[data-chapter]', async (event, button) => {
       try {
