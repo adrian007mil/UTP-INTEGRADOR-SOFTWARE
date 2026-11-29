@@ -62,6 +62,8 @@ Las métricas revelan rutas, volumen de ventas y datos de la JVM, así que no pu
 | Correos fallidos | `omnimelody_correos_total{resultado="fallido"}` | 0 | cualquier fallo en 15 min |
 | Alertas de stock sin atender | `omnimelody_inventario_alertas_pendientes` | 0 | > 0 durante 24 h |
 | Transferencias por confirmar | `omnimelody_pedidos_pendientes_pago` | ≤ 5 | > 5 durante 1 h |
+| Antigüedad del último respaldo | `omnimelody_mantenimiento_respaldo_antiguedad_seconds` | < 24 h | > 26 h |
+| Tareas de mantenimiento fallidas | `omnimelody_mantenimiento_ejecuciones_total{resultado="ERROR"}` | 0 | cualquier fallo en 1 h |
 | Memoria heap | `jvm_memory_used_bytes` / `jvm_memory_max_bytes` | < 75 % | > 90 % por 10 min |
 | Pool de conexiones | `hikaricp_connections_pending` | 0 | > 0 por 2 min |
 | CPU | `process_cpu_usage` | < 70 % | — |
@@ -69,7 +71,7 @@ Las métricas revelan rutas, volumen de ventas y datos de la JVM, así que no pu
 Las métricas `omnimelody_*` son propias del sistema:
 
 - Los **contadores** (pagos, pedidos y correos) se registran en 0 al arrancar. Así `increase()` también cuenta el primer evento.
-- Los **indicadores** (alertas de stock y transferencias) se leen de MySQL en cada lectura de Prometheus. Así reflejan el estado real aunque la aplicación se reinicie.
+- Los **indicadores** (alertas de stock, transferencias y antigüedad del respaldo) se leen de MySQL en cada lectura de Prometheus. Así reflejan el estado real aunque la aplicación se reinicie.
 
 ## 4. Alertas
 
@@ -88,6 +90,8 @@ Las reglas están en [`monitoring/prometheus/alertas.yml`](../monitoring/prometh
 | `CorreosFallando` | advertencia | Revisar las credenciales SMTP de Brevo y la cuota diaria. |
 | `StockBajoSinAtender` | info | Reponer stock y marcar la alerta como atendida en el panel. |
 | `TransferenciasSinConfirmar` | info | Validar los depósitos y confirmar los pedidos en Administración › Pedidos. |
+| `RespaldoAtrasado` | crítica | Revisar `docker compose logs backup` y la bitácora; ejecutar el respaldo a mano ([mantenimiento.md](mantenimiento.md), P1). |
+| `TareaDeMantenimientoFallida` | advertencia | Buscar `Mantenimiento fallido` en el log; la tarea se reintenta en su próximo horario. |
 
 ## 5. Logs estructurados
 
@@ -161,7 +165,7 @@ jq -r 'select(.status>=500) | .path' logs/omnimelody.json | sort | uniq -c | sor
 
 ## 7. Tablero de Grafana
 
-Archivo: [`monitoring/grafana/dashboards/omnimelody.json`](../monitoring/grafana/dashboards/omnimelody.json). Tiene 25 paneles en 4 filas:
+Archivo: [`monitoring/grafana/dashboards/omnimelody.json`](../monitoring/grafana/dashboards/omnimelody.json). Tiene 28 paneles en 5 filas:
 
 1. **Salud del servicio:**
    - Estado, tiempo activo y alertas activas.
@@ -175,6 +179,7 @@ Archivo: [`monitoring/grafana/dashboards/omnimelody.json`](../monitoring/grafana
    - Indicadores de pedidos (24 h), % de pagos aprobados, checkout p95, correos fallidos, alertas de stock y transferencias por confirmar.
    - Gráficas por hora de pedidos por tipo, pagos por método y resultado, y correos.
 4. **JVM y base de datos:** heap, CPU, pool de conexiones MySQL y eventos de log por nivel.
+5. **Mantenimiento:** antigüedad del último respaldo, tareas fallidas en 24 h y ejecuciones de cada tarea programada.
 
 El tablero se versiona con el código y se carga solo al arrancar Grafana (*provisioning*). Para cambiarlo hay que editar el JSON, no la interfaz, porque Grafana bloquea los cambios hechos desde ahí.
 
