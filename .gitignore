@@ -6,3 +6,6 @@ backend/target/
 logs/
 monitoring/prometheus/objetivos/produccion.json
 backups/
+
+# Plan de ZAP con el token resuelto (lo genera seguridad/zap/escanear.sh)
+seguridad/zap/.plan-resuelto.yaml

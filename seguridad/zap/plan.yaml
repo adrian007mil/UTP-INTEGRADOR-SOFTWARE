@@ -1,0 +1,100 @@
+# Plan de OWASP ZAP (Automation Framework). Lo ejecuta seguridad/zap/escanear.sh; ver docs/seguridad.md.
+# Variables: TARGET (URL de la app), TOKEN (sesión de cliente demo), REPORTE (nombre del reporte).
+# Solo se escanea una instancia propia: el escaneo activo envía ataques reales y crea datos de prueba.
+env:
+  contexts:
+    - name: omnimelody
+      urls: ["${TARGET}"]
+      includePaths: ["${TARGET}.*"]
+      excludePaths:
+        - "${TARGET}/api/auth/logout.*"   # cerraría la sesión con la que se escanea
+        - "${TARGET}/actuator/(?!health|info).*"
+  parameters:
+    failOnError: true
+    progressToStdout: true
+
+jobs:
+  # La API usa Bearer: el token del cliente demo viaja en todas las peticiones del escaneo.
+  - type: replacer
+    parameters: { deleteAllRules: true }
+    rules:
+      - description: Sesión del cliente demo
+        url: "${TARGET}/api/.*"
+        matchType: req_header
+        matchString: Authorization
+        replacementString: "Bearer ${TOKEN}"
+
+  # Una SPA con rutas #/ y una API JSON no se descubren solo con el spider: se le dan las rutas y sus parámetros.
+  - type: requestor
+    requests:
+      - { url: "${TARGET}/api/productos?texto=guitarra&idCategoria=1&idMarca=1&precioMax=500&disponibilidad=stock&tipoProducto=FISICO&orden=precio-asc", method: GET }
+      - { url: "${TARGET}/api/productos/1", method: GET }
+      - { url: "${TARGET}/api/productos/1/resenas", method: GET }
+      - { url: "${TARGET}/api/productos/1/resenas/permiso", method: GET }
+      - { url: "${TARGET}/api/productos/6/acceso", method: GET }
+      - { url: "${TARGET}/api/categorias", method: GET }
+      - { url: "${TARGET}/api/marcas", method: GET }
+      - { url: "${TARGET}/api/auth/sesion", method: GET }
+      - { url: "${TARGET}/api/auth/recuperar/token-de-prueba", method: GET }
+      - { url: "${TARGET}/api/carrito", method: GET }
+      - { url: "${TARGET}/api/carrito/totales", method: GET }
+      - { url: "${TARGET}/api/direcciones", method: GET }
+      - { url: "${TARGET}/api/pedidos", method: GET }
+      - { url: "${TARGET}/api/pedidos/1", method: GET }
+      - { url: "${TARGET}/api/comprobantes/1", method: GET }
+      - { url: "${TARGET}/api/descargas", method: GET }
+      - { url: "${TARGET}/api/buzon", method: GET }
+      - { url: "${TARGET}/api/buzon/no-leidos", method: GET }
+      - { url: "${TARGET}/api/admin/dashboard", method: GET }
+      - { url: "${TARGET}/api/admin/usuarios", method: GET }
+      - { url: "${TARGET}/actuator/health", method: GET }
+      - url: "${TARGET}/api/auth/login"
+        method: POST
+        headers: ["Content-Type: application/json"]
+        data: '{"identificador":"cliente.demo","contrasena":"Prueba-ZAP-1"}'
+      - url: "${TARGET}/api/auth/registro"
+        method: POST
+        headers: ["Content-Type: application/json"]
+        data: '{"nombres":"Zap","apellidos":"Escaner","dni":"79999999","email":"zap@prueba.pe","usuario":"zap.escaner","telefono":"","contrasena":"Clave2026","confirmacion":"Clave2026"}'
+      - url: "${TARGET}/api/auth/recuperar"
+        method: POST
+        headers: ["Content-Type: application/json"]
+        data: '{"email":"cliente@omnimelody.pe"}'
+      - url: "${TARGET}/api/carrito/items"
+        method: POST
+        headers: ["Content-Type: application/json"]
+        data: '{"idProducto":2}'
+      - url: "${TARGET}/api/direcciones"
+        method: POST
+        headers: ["Content-Type: application/json"]
+        data: '{"alias":"Zap","direccion":"Av. Prueba 123","distrito":"Lince","provincia":"Lima","departamento":"Lima","referencia":"","telefono":"987654321"}'
+      - url: "${TARGET}/api/productos/2/resenas"
+        method: POST
+        headers: ["Content-Type: application/json"]
+        data: '{"calificacion":5,"comentario":"Prueba de seguridad"}'
+      - url: "${TARGET}/api/perfil"
+        method: PUT
+        headers: ["Content-Type: application/json"]
+        data: '{"nombres":"Lucía","apellidos":"Fernández","email":"cliente@omnimelody.pe","telefono":"987654321"}'
+
+  - type: spider
+    parameters: { context: omnimelody, maxDuration: 2 }
+
+  # Recorre la SPA con un navegador real para descubrir las vistas que arma JavaScript.
+  - type: spiderAjax
+    parameters: { context: omnimelody, maxDuration: 4, browserId: firefox-headless, numberOfBrowsers: 2 }
+
+  - type: passiveScan-wait
+    parameters: { maxDuration: 5 }
+
+  - type: activeScan
+    parameters: { context: omnimelody, maxRuleDurationInMins: 3, maxScanDurationInMins: 30, threadPerHost: 4 }
+
+  - type: passiveScan-wait
+    parameters: { maxDuration: 5 }
+
+  - type: report
+    parameters: { template: traditional-html, reportDir: /zap/wrk/reportes, reportFile: "${REPORTE}.html",
+                  reportTitle: "OmniMelody - Escaneo OWASP ZAP (${REPORTE})" }
+  - type: report
+    parameters: { template: traditional-json, reportDir: /zap/wrk/reportes, reportFile: "${REPORTE}.json" }
