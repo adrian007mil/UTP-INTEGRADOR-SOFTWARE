@@ -19,6 +19,8 @@ class SecurityHeadersApiTest extends ApiIntegrationTest {
                 .andExpect(header().string("Content-Security-Policy", allOf(
                         containsString("default-src 'self'"),
                         containsString("script-src 'self'"),
+                        containsString("style-src 'self';"),
+                        containsString("font-src 'self';"),
                         containsString("frame-ancestors 'none'"),
                         containsString("object-src 'none'"),
                         containsString("frame-src https://www.youtube-nocookie.com"),

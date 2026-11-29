@@ -19,13 +19,13 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class SecurityHeadersFilter extends OncePerRequestFilter {
 
-    // Sin 'unsafe-inline' ni 'unsafe-eval': un script inyectado en la página no se ejecuta. Los orígenes externos
-    // son solo las fuentes de Google y los videos de muestra de YouTube; las imágenes del admin pueden ser https.
+    // Sin 'unsafe-inline' ni 'unsafe-eval': un script inyectado en la página no se ejecuta. Scripts, estilos y fuentes
+    // son propios; lo único externo son los videos de muestra de YouTube y las imágenes https que cargue el admin.
     static final String CONTENT_SECURITY_POLICY = String.join("; ",
             "default-src 'self'",
             "script-src 'self'",
-            "style-src 'self' https://fonts.googleapis.com",
-            "font-src 'self' https://fonts.gstatic.com",
+            "style-src 'self'",
+            "font-src 'self'",
             "img-src 'self' data: https:",
             "frame-src https://www.youtube-nocookie.com",
             "connect-src 'self'",

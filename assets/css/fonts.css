@@ -1,0 +1,17 @@
+/* Fuentes servidas desde el propio sitio (SIL OFL 1.1, ver assets/fonts/OFL-*.txt): sin terceros, la CSP no
+   necesita abrir fonts.googleapis.com y no hace falta Subresource Integrity para una hoja que cambia por navegador. */
+@font-face {
+  font-family:'DM Sans';
+  font-style:normal;
+  font-display:swap;
+  font-weight:100 1000;
+  src:url(../fonts/dm-sans-latin-wght-normal.woff2) format('woff2-variations'),url(../fonts/dm-sans-latin-wght-normal.woff2) format('woff2');
+}
+
+@font-face {
+  font-family:'Manrope';
+  font-style:normal;
+  font-display:swap;
+  font-weight:200 800;
+  src:url(../fonts/manrope-latin-wght-normal.woff2) format('woff2-variations'),url(../fonts/manrope-latin-wght-normal.woff2) format('woff2');
+}
