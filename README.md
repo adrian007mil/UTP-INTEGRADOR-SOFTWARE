@@ -2,33 +2,100 @@
 
 Tienda web que reúne en un solo lugar la venta de **instrumentos musicales** y de **recursos para aprender música**: partituras, guías en PDF y cursos audiovisuales.
 
-Proyecto Integrador — Grupo , Ingeniería de Sistemas e Informática, Universidad Tecnológica del Perú (2026).
+Proyecto Integrador — Grupo 4, Ingeniería de Sistemas e Informática, Universidad Tecnológica del Perú (2026). Autor: Adrian Cuevas Capistrano.
 
-> **Prototipo académico.** Esta versión es solo el frontend. No hay servidor: los datos se guardan en el navegador, los pagos y los correos son simulados y nada de esto es apto para una tienda real.
+> **Proyecto académico.** La pasarela de pagos y el courier son simulados, y los comprobantes no se envían a la SUNAT. El resto funciona de verdad: base de datos MySQL, transacciones, sesiones, correos por Brevo, monitoreo y respaldos.
 
-## Cómo abrirlo
+## Contenido
 
-**En línea:** abre la página publicada en GitHub Pages:
-`https://adrian007mil.github.io/UTP-INTEGRADOR-SOFTWARE/`
+- [Cómo está hecho](#cómo-está-hecho)
+- [Ejecutarlo en local](#ejecutarlo-en-local)
+- [Cuentas y datos de prueba](#cuentas-y-datos-de-prueba)
+- [Pruebas](#pruebas)
+- [Despliegue en Railway](#despliegue-en-railway)
+- [Monitoreo, mantenimiento y seguridad](#monitoreo-mantenimiento-y-seguridad)
+- [Estructura del repositorio](#estructura-del-repositorio)
+- [Créditos](#créditos)
 
-**En tu computadora** (necesitas [Node.js](https://nodejs.org) 20 o superior):
+## Cómo está hecho
+
+| Capa | Tecnología |
+|---|---|
+| Frontend | SPA en HTML, CSS y JavaScript con módulos nativos, sin framework ni compilación |
+| Backend | Spring Boot 4.1 sobre Java 21, empaquetado con Maven como jar ejecutable |
+| Datos | MySQL 8.4, con JdbcTemplate y consultas parametrizadas; esquema versionado con Flyway |
+| Correo | SMTP de Brevo |
+| Monitoreo | Spring Boot Actuator, Micrometer, Prometheus 3.5 y Grafana 12.1 |
+| Despliegue | Docker (imagen en dos etapas) y Railway |
+
+El backend sigue el flujo **controlador → servicio → repositorio**. Cada módulo (`auth`, `catalog`, `cart`, `order`, `payment`, `download`, `admin`…) tiene esas tres piezas. Las reglas de cálculo (precios con IGV, costo de envío, validación de pagos) son funciones puras, sin dependencias de Spring, y se prueban por separado.
+
+El jar incluye el frontend: la misma aplicación sirve la página y la API `/api`. Si la página se abre sin backend, por ejemplo con `npm start`, el frontend funciona como **demo sin servidor** y guarda los datos en el navegador.
+
+Cubre los 28 requerimientos funcionales del documento del proyecto:
+
+- registro, inicio de sesión y recuperación de contraseña por correo;
+- perfil y direcciones;
+- catálogo con búsqueda y filtros;
+- carrito y checkout transaccional con IGV y costo de envío;
+- pasarela de pagos simulada y comprobante electrónico (boleta o factura);
+- buzón de notificaciones;
+- seguimiento de pedidos;
+- descargas digitales protegidas y cursos;
+- reseñas;
+- panel de administración: productos, categorías, pedidos, transferencias y envíos.
+
+## Ejecutarlo en local
+
+Requisitos: **Docker Desktop** (con Compose v2) y **Git**. Para correr las pruebas también necesitas **Java 21** y **Node.js 20** o superior.
+
+1. Clona el repositorio:
+
+   ```bash
+   git clone https://github.com/adrian007mil/UTP-INTEGRADOR-SOFTWARE.git
+   cd UTP-INTEGRADOR-SOFTWARE
+   ```
+
+2. Copia `.env.example` como `.env` y cambia las contraseñas (`DB_PASSWORD`, `MYSQL_ROOT_PASSWORD`). El archivo `.env` nunca se sube a Git.
+
+3. Levanta MySQL y la aplicación:
+
+   ```bash
+   docker compose --profile app up -d --build
+   ```
+
+   Al arrancar, Flyway crea las tablas y carga el catálogo y las cuentas de demostración.
+
+4. Abre <http://localhost:8080>.
+
+Los perfiles de `docker-compose.yml` se pueden combinar:
+
+| Perfil | Levanta | Puertos |
+|---|---|---|
+| *(ninguno)* | Solo MySQL, para correr el backend desde el IDE | 3306 |
+| `app` | MySQL y la aplicación | 8080 |
+| `monitoreo` | Prometheus y Grafana | 9090, 3000 |
+| `mantenimiento` | Contenedor de respaldos con cron | — |
+
+**Backend desde el IDE o la terminal:** con solo MySQL levantado (`docker compose up -d`), ejecuta:
 
 ```bash
-npm start
+cd backend
+./mvnw spring-boot:run
 ```
 
-Luego abre <http://localhost:8080>.
+Usa el perfil `dev`, que trae credenciales locales de ejemplo.
 
-No funciona haciendo doble clic en `index.html`: el navegador bloquea los módulos de JavaScript cuando se abren como archivo local.
+**Correo:** con `MAIL_ENABLED=false`, valor por defecto, los correos no se envían: solo se registran en el log. Para enviarlos de verdad, completa las variables `MAIL_*` con los datos SMTP de Brevo y un remitente verificado.
 
 ## Cuentas y datos de prueba
 
 | Para | Usuario | Contraseña |
 |---|---|---|
-| Cliente (ya tiene 3 pedidos) | `cliente.demo` | `Demo2026!` |
+| Cliente | `cliente.demo` | `Demo2026!` |
 | Administrador | `admin` | `Admin2026!` |
 
-**Tarjetas de la pasarela simulada:** usa cualquier vencimiento futuro (por ejemplo `12/28`) y cualquier CVV de 3 dígitos.
+**Tarjetas de la pasarela simulada:** cualquier vencimiento futuro (por ejemplo `12/28`) y cualquier CVV de 3 dígitos.
 
 | Número | Resultado |
 |---|---|
@@ -38,64 +105,72 @@ No funciona haciendo doble clic en `index.html`: el navegador bloquea los módul
 
 **Yape o Plin:** cualquier celular que empiece con 9 y el código de aprobación `123456`.
 
-**Transferencia:** el pedido queda *pendiente de pago* hasta que el administrador confirma el abono.
+**Transferencia bancaria:** el pedido queda *pendiente de pago* hasta que el administrador confirma el abono. Si no se confirma en 48 horas, se cancela solo.
 
-## Guion de la demo (cliente)
+**Envío:** S/ 0 si el pedido es solo digital, S/ 15 a Lima y Callao, y S/ 25 al resto del país. Los precios ya incluyen el IGV.
 
-1. **Inicio.** Muestra la propuesta y los destacados.
-2. **Catálogo.** Busca "yamaha", filtra por *Cuerdas* y por precio, y muestra que los filtros se mantienen al recargar.
-3. **Ficha de producto.** Abre la *Guitarra acústica Sienna* para ver su galería, stock, precio con IGV y reseñas.
-4. **Carrito.** Agrega la guitarra y la *Guía práctica de guitarra* (digital). Prueba subir la cantidad por encima del stock.
-5. **Inicio de sesión.** Ingresa como `cliente.demo`; el carrito se conserva.
-6. **Checkout.** Elige o agrega una dirección (el envío cuesta S/ 15 en Lima o Callao y S/ 25 en provincias) y elige boleta o factura.
-7. **Pago rechazado.** Paga con `4000 0000 0000 0002` para ver el rechazo; no se crea ningún pedido.
-8. **Pago aprobado.** Paga con `4111 1111 1111 1111` para llegar a la confirmación y al comprobante imprimible.
-9. **Mis pedidos y Buzón.** Revisa el seguimiento (procesando, enviado, entregado) y el correo simulado de confirmación.
-10. **Mis descargas y Aprende.** Descarga el PDF y abre un curso comprado; compáralo con uno no comprado, que muestra la vista previa.
-11. **Reseña.** Califica la guitarra desde su ficha.
+> **Límite de intentos:** 5 inicios de sesión fallidos por cuenta, o 20 desde la misma IP, bloquean el acceso durante 15 minutos (HTTP 429). Tenlo en cuenta al hacer demostraciones.
 
-Si algo se desordena durante la presentación, usa **"Restablecer datos de demo"** al pie de la página.
-
-## Qué incluye
-
-Cubre los 28 requerimientos funcionales del documento del proyecto:
-- registro, inicio de sesión y recuperación de contraseña;
-- perfil y direcciones;
-- catálogo con búsqueda y filtros;
-- carrito, checkout con IGV y envío;
-- pasarela simulada y comprobante electrónico;
-- buzón de notificaciones;
-- seguimiento de pedidos, descargas digitales y reseñas;
-- panel de administración.
-
-Además, del prototipo inicial se conservan los favoritos, el comparador de instrumentos, el recomendador y el progreso de los cursos.
-
-## Cómo está hecho
-
-- HTML, CSS y JavaScript con módulos nativos. No usa framework, dependencias ni compilación.
-- El código está organizado en capas:
-  - `src/core`: lógica pura;
-  - `src/infra`: almacenamiento y criptografía;
-  - `src/services`: casos de uso;
-  - `src/ui`: pantallas.
-- Cada servicio tiene la forma de un endpoint de la futura API. Así, el backend en Java (Servlets que devuelven JSON y MySQL) podrá reemplazar la implementación local sin tocar las pantallas.
-- Pruebas automáticas con el ejecutor que trae Node:
+## Pruebas
 
 ```bash
-npm test
+cd backend && ./mvnw test    # 131 pruebas: JUnit 5, Mockito, MockMvc y H2 en modo MySQL
+cd .. && npm test            # 264 pruebas del frontend con el ejecutor nativo de Node
 ```
 
-## Limitaciones conocidas
+Las pruebas de integración del backend usan H2. Flyway le aplica las mismas migraciones que a MySQL. El escaneo de seguridad con OWASP ZAP se describe en [docs/seguridad.md](docs/seguridad.md).
 
-- Los datos viven solo en el navegador donde se usa la tienda: no se comparten entre equipos ni entre navegadores.
-- Las contraseñas se guardan con hash SHA-256 y sal. El documento pide bcrypt, que se aplicará en el servidor.
-- Las validaciones de precio, stock y pago corren en el navegador, así que alguien con conocimientos técnicos podría saltárselas. En la versión con backend las hará el servidor.
-- Los correos, el courier y la pasarela de pagos son simulaciones.
-- Los videos de los cursos se cargan desde YouTube y necesitan internet.
+## Despliegue en Railway
 
-## Créditos de las fotografías
+1. Crea un proyecto en Railway desde este repositorio. [railway.json](railway.json) indica que se construya con el [Dockerfile](Dockerfile):
+   - el healthcheck es `/actuator/health/readiness`;
+   - si la app falla, Railway la reinicia sola.
+2. Agrega una base de datos **MySQL** al proyecto.
+3. Define las variables del servicio:
 
-Las fotografías de los instrumentos provienen de Wikimedia Commons y se usan según sus licencias. Son referencias visuales y no muestran necesariamente el producto exacto en venta.
+   | Variable | Uso |
+   |---|---|
+   | `DB_URL`, `DB_USER`, `DB_PASSWORD` | Conexión a MySQL. `DB_URL` debe tener el formato `jdbc:mysql://host:puerto/base` |
+   | `APP_BASE_URL` | URL pública de la tienda; la usan los enlaces de los correos |
+   | `MAIL_ENABLED`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASSWORD`, `MAIL_FROM` | Correo SMTP con Brevo |
+   | `MONITORING_TOKEN` | Token para leer `/actuator/prometheus`. Obligatorio en producción, mínimo 16 caracteres |
+   | `CORS_ALLOWED_ORIGINS` | Opcional: dominios permitidos si el frontend se publica aparte |
+
+4. Opcional: agrega un segundo servicio desde la carpeta `mantenimiento/`, con un volumen montado en `/backups`, para los respaldos automáticos.
+
+La imagen arranca con el perfil `prod`. Ese perfil activa los logs en JSON y la cabecera HSTS. Si falta una variable obligatoria, la aplicación no arranca y el log dice cuál es.
+
+## Monitoreo, mantenimiento y seguridad
+
+| Tema | Documento | Qué incluye |
+|---|---|---|
+| Monitoreo | [docs/monitoreo.md](docs/monitoreo.md) | Logs estructurados con `requestId`, métricas técnicas y de negocio, 13 alertas de Prometheus y el tablero de Grafana |
+| Mantenimiento | [docs/mantenimiento.md](docs/mantenimiento.md) | Respaldos diarios verificados, limpiezas programadas, bitácora y procedimientos P1 a P10 |
+| Seguridad | [docs/seguridad.md](docs/seguridad.md) | Escaneo OWASP ZAP antes y después de las correcciones (13 → 8 alertas), cabeceras de seguridad, límite de intentos y tabla del OWASP Top 10 |
+
+Grafana queda en <http://localhost:3000> y Prometheus en <http://localhost:9090> con `docker compose --profile monitoreo up -d`.
+
+## Estructura del repositorio
+
+```
+backend/          Aplicación Spring Boot (pom.xml, ./mvnw)
+  src/main/java/pe/edu/utp/omnimelody/   un paquete por módulo
+  src/main/resources/db/                 migraciones de Flyway y eventos de MySQL
+  src/test/                              pruebas del backend
+index.html, src/, assets/   Frontend (SPA)
+tests/            Pruebas del frontend
+monitoring/       Configuración de Prometheus y Grafana
+mantenimiento/    Contenedor de respaldos (cron y scripts)
+seguridad/zap/    Plan de OWASP ZAP, script de escaneo y reportes
+docs/             Planes de monitoreo y mantenimiento, y reporte de seguridad
+tools/serve.js    Servidor estático para la demo sin backend (npm start)
+```
+
+## Créditos
+
+**Tipografías:** DM Sans y Manrope, con licencia SIL Open Font License 1.1. Se sirven desde `assets/fonts`.
+
+**Fotografías:** provienen de Wikimedia Commons y se usan según sus licencias. Son referencias visuales y no muestran necesariamente el producto exacto en venta.
 
 - **Guitarra acústica:** Massimo Giuliani, dominio público.
 - **Guitarra eléctrica:** Swerver15, dominio público.
