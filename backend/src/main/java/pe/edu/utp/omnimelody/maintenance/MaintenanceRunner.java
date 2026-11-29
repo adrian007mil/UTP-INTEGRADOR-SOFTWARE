@@ -34,6 +34,13 @@ public class MaintenanceRunner {
         this.clock = clock;
     }
 
+    /** Registra en 0 los contadores de una tarea: Prometheus necesita la serie antes del primer fallo para verlo. */
+    public void declare(String tarea) {
+        for (MaintenanceRun.Result result : MaintenanceRun.Result.values()) {
+            counter(tarea, result);
+        }
+    }
+
     public int run(String tarea, IntSupplier task) {
         Instant start = clock.instant();
         long startNanos = System.nanoTime();
@@ -52,14 +59,18 @@ public class MaintenanceRunner {
     }
 
     private void finish(MaintenanceRun run) {
-        Counter.builder("omnimelody.mantenimiento.ejecuciones").description("Ejecuciones de tareas de mantenimiento por resultado")
-                .tag("tarea", run.tarea()).tag("resultado", run.resultado().name()).register(registry).increment();
+        counter(run.tarea(), run.resultado()).increment();
         try {
             bitacora.record(run);
         } catch (RuntimeException e) {
             // Si la base está caída tampoco se puede escribir la bitácora; queda el log y la métrica para la alerta.
             log.error("No se pudo escribir la bitácora de mantenimiento tarea={}", run.tarea(), e);
         }
+    }
+
+    private Counter counter(String tarea, MaintenanceRun.Result result) {
+        return Counter.builder("omnimelody.mantenimiento.ejecuciones").description("Ejecuciones de tareas de mantenimiento por resultado")
+                .tag("tarea", tarea).tag("resultado", result.name()).register(registry);
     }
 
     private AtomicLong lastSuccessOf(String tarea) {

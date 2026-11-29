@@ -1,6 +1,9 @@
 package pe.edu.utp.omnimelody.monitoring;
 
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -20,6 +23,14 @@ public class MonitoringRepository {
 
     public int ordersAwaitingPayment() {
         return count("SELECT COUNT(*) FROM pedido WHERE estado = 'PENDIENTE_PAGO'");
+    }
+
+    /** Última ejecución exitosa de una tarea según la bitácora; vacío si nunca terminó bien. */
+    public Optional<Instant> lastSuccess(String tarea) {
+        Timestamp last = jdbc.queryForObject(
+                "SELECT MAX(fecha) FROM registro_mantenimiento WHERE tarea = :tarea AND resultado = 'OK'",
+                Map.of("tarea", tarea), Timestamp.class);
+        return Optional.ofNullable(last).map(Timestamp::toInstant);
     }
 
     private int count(String sql) {

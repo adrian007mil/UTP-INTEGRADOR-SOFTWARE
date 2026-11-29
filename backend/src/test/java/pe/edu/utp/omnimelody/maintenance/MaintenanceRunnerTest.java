@@ -33,6 +33,16 @@ class MaintenanceRunnerTest {
     }
 
     @Test
+    void unaTareaDeclaradaTieneSusContadoresEnCeroAntesDeCorrer() {
+        runner.declare("limpiar-sesiones");
+
+        for (String resultado : new String[] {"OK", "ERROR"}) {
+            assertThat(registry.get("omnimelody.mantenimiento.ejecuciones").tag("tarea", "limpiar-sesiones").tag("resultado", resultado)
+                    .counter().count()).isZero();
+        }
+    }
+
+    @Test
     void unFalloQuedaRegistradoYNoDetieneAlProgramador() {
         int affected = runner.run("cancelar-transferencias", () -> {
             throw new IllegalStateException("MySQL no responde");

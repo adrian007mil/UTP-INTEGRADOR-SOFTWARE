@@ -3,6 +3,8 @@ package pe.edu.utp.omnimelody.monitoring;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.binder.MeterBinder;
+import java.time.Clock;
+import java.time.Duration;
 import org.springframework.stereotype.Component;
 
 /**
@@ -12,10 +14,15 @@ import org.springframework.stereotype.Component;
 @Component
 public class BusinessGauges implements MeterBinder {
 
-    private final MonitoringRepository repository;
+    /** Nombre con el que backup.sh registra cada respaldo en la bitácora. */
+    static final String BACKUP_TASK = "respaldo-bd";
 
-    public BusinessGauges(MonitoringRepository repository) {
+    private final MonitoringRepository repository;
+    private final Clock clock;
+
+    public BusinessGauges(MonitoringRepository repository, Clock clock) {
         this.repository = repository;
+        this.clock = clock;
     }
 
     @Override
@@ -26,5 +33,14 @@ public class BusinessGauges implements MeterBinder {
         Gauge.builder("omnimelody.pedidos.pendientes.pago", repository, MonitoringRepository::ordersAwaitingPayment)
                 .description("Pedidos por transferencia que esperan la confirmación del pago")
                 .register(registry);
+        Gauge.builder("omnimelody.mantenimiento.respaldo.antiguedad", this, BusinessGauges::backupAgeSeconds)
+                .description("Segundos desde el último respaldo exitoso de la base (NaN si aún no hay ninguno)")
+                .baseUnit("seconds").register(registry);
+    }
+
+    private double backupAgeSeconds() {
+        return repository.lastSuccess(BACKUP_TASK)
+                .map(last -> (double) Duration.between(last, clock.instant()).toSeconds())
+                .orElse(Double.NaN);
     }
 }

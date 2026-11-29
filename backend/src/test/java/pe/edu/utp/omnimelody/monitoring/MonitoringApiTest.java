@@ -1,5 +1,6 @@
 package pe.edu.utp.omnimelody.monitoring;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -7,7 +8,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 import pe.edu.utp.omnimelody.ApiIntegrationTest;
 
@@ -19,6 +27,9 @@ import pe.edu.utp.omnimelody.ApiIntegrationTest;
 class MonitoringApiTest extends ApiIntegrationTest {
 
     static final String TOKEN = "token-de-monitoreo-prueba";
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @Test
     void lasSondasDeSaludQuedanAbiertasParaElBalanceadorDeRailway() throws Exception {
@@ -54,5 +65,20 @@ class MonitoringApiTest extends ApiIntegrationTest {
                 .andExpect(content().string(containsString("omnimelody_inventario_alertas_pendientes")))
                 .andExpect(content().string(containsString("omnimelody_pedidos_pendientes_pago")))
                 .andExpect(content().string(containsString("application=\"omnimelody\"")));
+    }
+
+    @Test
+    void laAntiguedadDelUltimoRespaldoSaleDeLaBitacoraDelCron() throws Exception {
+        jdbc.update("INSERT INTO registro_mantenimiento (tarea, origen, resultado, fecha) VALUES ('respaldo-bd', 'CRON', 'OK', ?)",
+                Timestamp.from(Instant.now().minus(Duration.ofHours(2))));
+        jdbc.update("INSERT INTO registro_mantenimiento (tarea, origen, resultado, fecha) VALUES ('respaldo-bd', 'CRON', 'ERROR', ?)",
+                Timestamp.from(Instant.now()));
+
+        String metrics = mvc.perform(get("/actuator/prometheus").header("Authorization", "Bearer " + TOKEN))
+                .andReturn().getResponse().getContentAsString();
+
+        Matcher line = Pattern.compile("omnimelody_mantenimiento_respaldo_antiguedad_seconds\\{[^}]*} ([0-9.E]+)").matcher(metrics);
+        assertThat(line.find()).isTrue();
+        assertThat(Double.parseDouble(line.group(1))).isBetween(7_100.0, 7_300.0);
     }
 }

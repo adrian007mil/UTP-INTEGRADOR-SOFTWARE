@@ -103,3 +103,21 @@ groups:
         annotations:
           resumen: "Hay {{ $value }} pedidos por transferencia esperando confirmación"
           accion: "Validar los depósitos y confirmar los pedidos desde Administración > Pedidos."
+
+  - name: omnimelody-mantenimiento
+    rules:
+      # El respaldo corre a diario a las 02:00: más de 26 h sin uno exitoso significa que se saltó al menos una noche.
+      - alert: RespaldoAtrasado
+        expr: max by (entorno) (omnimelody_mantenimiento_respaldo_antiguedad_seconds) > 26 * 3600
+        for: 10m
+        labels: { severidad: critica }
+        annotations:
+          resumen: "El último respaldo exitoso tiene {{ $value | humanizeDuration }}"
+          accion: "Revisar docker compose logs backup y la bitácora (GET /api/admin/mantenimiento); ejecutar backup.sh a mano."
+
+      - alert: TareaDeMantenimientoFallida
+        expr: sum by (entorno, tarea) (increase(omnimelody_mantenimiento_ejecuciones_total{resultado="ERROR"}[1h])) > 0
+        labels: { severidad: advertencia }
+        annotations:
+          resumen: "La tarea {{ $labels.tarea }} falló en la última hora"
+          accion: "Buscar 'Mantenimiento fallido tarea={{ $labels.tarea }}' en el log; la tarea se reintenta en su próximo horario."

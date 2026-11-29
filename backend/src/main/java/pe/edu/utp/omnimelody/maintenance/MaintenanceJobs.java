@@ -22,6 +22,8 @@ public class MaintenanceJobs {
         this.runner = runner;
         this.sessions = sessions;
         this.transfers = transfers;
+        runner.declare(PURGE_SESSIONS);
+        runner.declare(CANCEL_TRANSFERS);
     }
 
     @Scheduled(cron = "${omnimelody.mantenimiento.cron.limpiar-sesiones}", zone = ZONE)
