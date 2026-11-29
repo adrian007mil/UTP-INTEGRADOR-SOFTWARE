@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -60,8 +61,18 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     ResponseEntity<ApiError> handleUnexpected(Exception ex) {
+        if (ex instanceof ErrorResponse framework && framework.getStatusCode().is4xxClientError()) {
+            return handleClientError(ex, framework);
+        }
         log.error("Error inesperado", ex);
         return respond(HttpStatus.INTERNAL_SERVER_ERROR, ApiError.of("ServerError", "Ocurrió un error inesperado. Inténtalo de nuevo."));
+    }
+
+    /** Método o formato no soportado: es culpa del cliente, se responde su 4xx (con Allow, etc.) y no se alerta. */
+    private static ResponseEntity<ApiError> handleClientError(Exception ex, ErrorResponse framework) {
+        log.info("Petición rechazada por el framework: {} {}", framework.getStatusCode().value(), ex.getClass().getSimpleName());
+        return ResponseEntity.status(framework.getStatusCode()).headers(framework.getHeaders())
+                .body(ApiError.of("RequestError", "La petición no es válida para este recurso"));
     }
 
     private static ResponseEntity<ApiError> respond(HttpStatus status, ApiError body) {
