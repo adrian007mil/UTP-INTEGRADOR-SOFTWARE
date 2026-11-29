@@ -1,16 +1,38 @@
 package pe.edu.utp.omnimelody.auth;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import pe.edu.utp.omnimelody.ApiIntegrationTest;
 
 class AuthApiTest extends ApiIntegrationTest {
 
     private static final String DEMO_LOGIN = """
             {"identificador":"cliente.demo","contrasena":"Demo2026!"}""";
+    private static final int LOGIN_FAILURES_ALLOWED = 5;
+    private static final int RESET_REQUESTS_PER_EMAIL = 3;
+
+    private ResultActions loginFrom(String ip, String body) throws Exception {
+        return mvc.perform(post("/api/auth/login").with(fromIp(ip)).contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private ResultActions resetFrom(String ip, String body) throws Exception {
+        return mvc.perform(post("/api/auth/recuperar").with(fromIp(ip)).contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private static RequestPostProcessor fromIp(String ip) {
+        return request -> {
+            request.setRemoteAddr(ip);
+            return request;
+        };
+    }
 
     @Test
     void loginDemoDevuelveTokenQueAbreLaSesion() throws Exception {
@@ -61,6 +83,45 @@ class AuthApiTest extends ApiIntegrationTest {
                 .andExpect(jsonPath("$.usuario.email").value("ana@correo.pe"))
                 .andExpect(jsonPath("$.usuario.rol").value("CLIENTE"));
         expectError(postJson("/api/auth/registro", nuevo), 409, "ConflictError");
+    }
+
+    @Test
+    void trasCincoFallosLaCuentaSeBloqueaAunqueLaContrasenaSeaCorrecta() throws Exception {
+        Customer victim = newCustomerAccount();
+        String wrong = "{\"identificador\":\"" + victim.usuario() + "\",\"contrasena\":\"Adivina1\"}";
+        for (int i = 0; i < LOGIN_FAILURES_ALLOWED; i++) {
+            expectError(loginFrom("10.0.0.1", wrong), 401, "AuthError");
+        }
+
+        String right = "{\"identificador\":\"" + victim.usuario() + "\",\"contrasena\":\"Clave2026\"}";
+        expectError(loginFrom("10.0.0.2", right), 429, "TooManyRequestsError");
+        loginFrom("10.0.0.2", right).andExpect(header().exists("Retry-After"));
+        loginFrom("10.0.0.2", DEMO_LOGIN).andExpect(status().isOk());
+    }
+
+    @Test
+    void unInicioCorrectoReiniciaLosFallosDeLaCuenta() throws Exception {
+        Customer customer = newCustomerAccount();
+        String wrong = "{\"identificador\":\"" + customer.usuario() + "\",\"contrasena\":\"Adivina1\"}";
+        String right = "{\"identificador\":\"" + customer.usuario() + "\",\"contrasena\":\"Clave2026\"}";
+        for (int i = 0; i < LOGIN_FAILURES_ALLOWED - 1; i++) {
+            loginFrom("10.0.1.1", wrong);
+        }
+        loginFrom("10.0.1.1", right).andExpect(status().isOk());
+
+        for (int i = 0; i < LOGIN_FAILURES_ALLOWED - 1; i++) {
+            expectError(loginFrom("10.0.1.1", wrong), 401, "AuthError");
+        }
+    }
+
+    @Test
+    void laRecuperacionDeContrasenaLimitaLosEnviosAlMismoCorreo() throws Exception {
+        String body = "{\"email\":\"" + newCustomerAccount().email() + "\"}";
+        for (int i = 0; i < RESET_REQUESTS_PER_EMAIL; i++) {
+            resetFrom("10.0.2." + i, body).andExpect(status().isAccepted());
+        }
+
+        expectError(resetFrom("10.0.2.99", body), 429, "TooManyRequestsError");
     }
 
     @Test

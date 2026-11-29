@@ -31,8 +31,8 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public SessionResponse login(@Valid @RequestBody LoginRequest request) {
-        return auth.login(request);
+    public SessionResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        return auth.login(request, http.getRemoteAddr());
     }
 
     @PostMapping("/logout")
@@ -54,8 +54,8 @@ public class AuthController {
 
     @PostMapping("/recuperar")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public Map<String, String> requestReset(@RequestBody ResetRequest request) {
-        passwordReset.request(request.email());
+    public Map<String, String> requestReset(@RequestBody ResetRequest request, HttpServletRequest http) {
+        passwordReset.request(request.email(), http.getRemoteAddr());
         return Map.of("mensaje", "Si el correo está registrado, te enviamos un enlace para restablecer tu contraseña");
     }
 

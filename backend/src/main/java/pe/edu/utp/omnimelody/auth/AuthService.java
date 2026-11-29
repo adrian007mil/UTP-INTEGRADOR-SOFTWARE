@@ -2,6 +2,7 @@ package pe.edu.utp.omnimelody.auth;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -22,13 +23,16 @@ public class AuthService {
     private final PasswordHasher hasher;
     private final Clock clock;
     private final AuthProperties properties;
+    private final AuthThrottle throttle;
 
-    public AuthService(UserRepository users, SessionRepository sessions, PasswordHasher hasher, Clock clock, AuthProperties properties) {
+    public AuthService(UserRepository users, SessionRepository sessions, PasswordHasher hasher, Clock clock,
+                       AuthProperties properties, AuthThrottle throttle) {
         this.users = users;
         this.sessions = sessions;
         this.hasher = hasher;
         this.clock = clock;
         this.properties = properties;
+        this.throttle = throttle;
     }
 
     @Transactional
@@ -42,13 +46,18 @@ public class AuthService {
     }
 
     @Transactional
-    public SessionResponse login(LoginRequest request) {
-        UserAccount account = users.findByIdentifier(request.identificador().trim())
-                .filter(a -> hasher.matches(request.contrasena(), a.contrasenaHash()))
+    public SessionResponse login(LoginRequest request, String clientIp) {
+        Optional<UserAccount> found = users.findByIdentifier(request.identificador().trim());
+        // Se cuenta por id para que alternar usuario y correo de la misma cuenta no duplique los intentos.
+        String accountKey = found.map(a -> "id:" + a.id()).orElse("identificador:" + request.identificador());
+        throttle.beforeLogin(accountKey, clientIp);
+        UserAccount account = found.filter(a -> hasher.matches(request.contrasena(), a.contrasenaHash()))
                 .orElseThrow(() -> {
-                    log.warn("Inicio de sesión fallido");
+                    throttle.loginFailed(accountKey, clientIp);
+                    log.warn("Inicio de sesión fallido ip={}", clientIp);
                     return new AuthenticationException(INVALID_CREDENTIALS);
                 });
+        throttle.loginSucceeded(accountKey);
         if (!account.isActive()) {
             throw new AuthenticationException("Tu cuenta está desactivada");
         }

@@ -23,12 +23,15 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import pe.edu.utp.omnimelody.shared.error.AuthenticationException;
 import pe.edu.utp.omnimelody.shared.error.ConflictException;
 import pe.edu.utp.omnimelody.shared.error.ForbiddenException;
+import pe.edu.utp.omnimelody.shared.error.TooManyRequestsException;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-11-28T15:00:00Z");
     private static final Duration SESSION = Duration.ofHours(8);
+
+    private static final String IP = "203.0.113.7";
 
     @Mock private UserRepository users;
     @Mock private SessionRepository sessions;
@@ -37,7 +40,8 @@ class AuthServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AuthService(users, sessions, hasher, Clock.fixed(NOW, ZoneOffset.UTC), new AuthProperties(SESSION));
+        Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
+        service = new AuthService(users, sessions, hasher, clock, new AuthProperties(SESSION), new AuthThrottle(clock));
     }
 
     private static UserAccount account(int id, Role rol, String estado) {
@@ -56,7 +60,7 @@ class AuthServiceTest {
         when(users.findById(2)).thenReturn(Optional.of(cliente));
         when(hasher.matches("Demo2026!", "$2a$hash")).thenReturn(true);
 
-        SessionResponse response = service.login(new LoginRequest(" cliente.demo ", "Demo2026!"));
+        SessionResponse response = service.login(new LoginRequest(" cliente.demo ", "Demo2026!"), IP);
 
         assertThat(response.token()).hasSize(64);
         assertThat(response.expira()).isEqualTo(NOW.plus(SESSION));
@@ -71,11 +75,25 @@ class AuthServiceTest {
         when(hasher.matches(anyString(), anyString())).thenReturn(false);
         when(users.findByIdentifier("nadie")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.login(new LoginRequest("cliente.demo", "mala")))
+        assertThatThrownBy(() -> service.login(new LoginRequest("cliente.demo", "mala"), IP))
                 .isInstanceOf(AuthenticationException.class).hasMessage("Usuario o contraseña incorrectos");
-        assertThatThrownBy(() -> service.login(new LoginRequest("nadie", "mala")))
+        assertThatThrownBy(() -> service.login(new LoginRequest("nadie", "mala"), IP))
                 .isInstanceOf(AuthenticationException.class).hasMessage("Usuario o contraseña incorrectos");
         verify(sessions, never()).create(anyString(), anyInt(), any(), any());
+    }
+
+    @Test
+    void alternarUsuarioYCorreoDeLaMismaCuentaNoDaIntentosExtra() {
+        UserAccount cliente = account(2, Role.CLIENTE, "A");
+        when(users.findByIdentifier(anyString())).thenReturn(Optional.of(cliente));
+        when(hasher.matches(anyString(), anyString())).thenReturn(false);
+        for (int i = 0; i < AuthThrottle.LOGIN_FAILURES_PER_ACCOUNT; i++) {
+            String identifier = i % 2 == 0 ? "cliente.demo" : "cliente@omnimelody.pe";
+            assertThatThrownBy(() -> service.login(new LoginRequest(identifier, "mala"), IP)).isInstanceOf(AuthenticationException.class);
+        }
+
+        assertThatThrownBy(() -> service.login(new LoginRequest("cliente.demo", "mala"), "198.51.100.1"))
+                .isInstanceOf(TooManyRequestsException.class);
     }
 
     @Test
@@ -83,7 +101,7 @@ class AuthServiceTest {
         when(users.findByIdentifier("cliente.demo")).thenReturn(Optional.of(account(2, Role.CLIENTE, "I")));
         when(hasher.matches(anyString(), anyString())).thenReturn(true);
 
-        assertThatThrownBy(() -> service.login(new LoginRequest("cliente.demo", "Demo2026!")))
+        assertThatThrownBy(() -> service.login(new LoginRequest("cliente.demo", "Demo2026!"), IP))
                 .isInstanceOf(AuthenticationException.class).hasMessageContaining("desactivada");
     }
 

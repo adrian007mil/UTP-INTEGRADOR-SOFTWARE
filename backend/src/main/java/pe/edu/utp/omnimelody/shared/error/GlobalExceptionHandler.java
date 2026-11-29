@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -25,6 +26,14 @@ public class GlobalExceptionHandler {
     ResponseEntity<ApiError> handleDomain(DomainException ex) {
         log.info("Regla de negocio: {} {} detalles={}", ex.code(), ex.getMessage(), ex.details().keySet());
         return respond(ex.status(), new ApiError(ex.code(), ex.getMessage(), ex.details()));
+    }
+
+    /** Retry-After le dice al cliente (y a herramientas como ZAP) cuánto esperar antes de reintentar. */
+    @ExceptionHandler(TooManyRequestsException.class)
+    ResponseEntity<ApiError> handleTooManyRequests(TooManyRequestsException ex) {
+        log.warn("Límite de intentos alcanzado: reintentar en {} s", ex.retryAfter().toSeconds());
+        return ResponseEntity.status(ex.status()).header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.retryAfter().toSeconds()))
+                .body(new ApiError(ex.code(), ex.getMessage(), ex.details()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

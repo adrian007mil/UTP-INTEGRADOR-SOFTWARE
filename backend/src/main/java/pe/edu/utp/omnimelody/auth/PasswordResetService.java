@@ -23,21 +23,24 @@ public class PasswordResetService {
     private final PasswordHasher hasher;
     private final ApplicationEventPublisher events;
     private final Clock clock;
+    private final AuthThrottle throttle;
 
     public PasswordResetService(UserRepository users, PasswordResetRepository tokens, SessionRepository sessions,
-                                PasswordHasher hasher, ApplicationEventPublisher events, Clock clock) {
+                                PasswordHasher hasher, ApplicationEventPublisher events, Clock clock, AuthThrottle throttle) {
         this.users = users;
         this.tokens = tokens;
         this.sessions = sessions;
         this.hasher = hasher;
         this.events = events;
         this.clock = clock;
+        this.throttle = throttle;
     }
 
     /** Responde igual exista o no la cuenta, para no revelar qué correos están registrados. */
     @Transactional
-    public void request(String email) {
+    public void request(String email, String clientIp) {
         String normalized = email == null ? "" : email.trim().toLowerCase();
+        throttle.resetRequested(normalized, clientIp);
         users.findByIdentifier(normalized).filter(u -> u.email().equalsIgnoreCase(normalized)).filter(UserAccount::isActive)
                 .ifPresentOrElse(user -> {
                     String token = SessionTokens.newToken();
