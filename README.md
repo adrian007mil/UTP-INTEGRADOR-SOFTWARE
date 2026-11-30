@@ -88,7 +88,7 @@ cd backend
 
 Usa el perfil `dev`, que trae credenciales locales de ejemplo.
 
-**Correo:** con `MAIL_ENABLED=false`, valor por defecto, los correos no se envían: solo se registran en el log. Para enviarlos de verdad, completa las variables `MAIL_*` con los datos SMTP de Brevo y un remitente verificado.
+**Correo:** con `MAIL_ENABLED=false`, valor por defecto, los correos no se envían: solo se registran en el log. Para enviarlos de verdad, completa las variables `MAIL_*` con los datos SMTP de Brevo y un remitente verificado. En local se usa SMTP (`MAIL_TRANSPORT=smtp`, con `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER` y `MAIL_PASSWORD`). En Railway se usa la API (`MAIL_TRANSPORT=api` y `MAIL_API_KEY`), porque el hosting bloquea los puertos SMTP.
 
 ## Cuentas y datos de prueba
 
@@ -134,7 +134,8 @@ Las pruebas de integración del backend usan H2. Flyway le aplica las mismas mig
    |---|---|
    | `DB_URL`, `DB_USER`, `DB_PASSWORD` | Conexión a MySQL. `DB_URL` debe tener el formato `jdbc:mysql://host:puerto/base` |
    | `APP_BASE_URL` | URL pública de la tienda; la usan los enlaces de los correos |
-   | `MAIL_ENABLED`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASSWORD`, `MAIL_FROM` | Correo SMTP con Brevo |
+   | `MAIL_ENABLED`, `MAIL_FROM` | Activa el correo y define el remitente verificado en Brevo |
+   | `MAIL_TRANSPORT=api`, `MAIL_API_KEY` | Envío por la API HTTPS de Brevo (clave `xkeysib-…`). Railway bloquea el SMTP saliente, así que en producción se usa la API |
    | `MONITORING_TOKEN` | Token para leer `/actuator/prometheus`. Obligatorio en producción, mínimo 16 caracteres |
    | `CORS_ALLOWED_ORIGINS` | Opcional: dominios permitidos si el frontend se publica aparte |
 
