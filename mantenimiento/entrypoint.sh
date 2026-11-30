@@ -9,9 +9,34 @@ mkdir -p /run/omnimelody
 export -p | grep -E ' (DB_[A-Z]+|BACKUP_DIR|RETENCION_[A-Z]+|MYSQL_ROOT_PASSWORD|TZ)=' > /run/omnimelody/entorno
 chmod 600 /run/omnimelody/entorno
 
+ESPERA_BD_INTENTOS=30
+ESPERA_BD_SEGUNDOS=2
+
+log() {
+  printf '%s level=%s script=entrypoint %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2"
+}
+
+# En Railway la red privada (*.railway.internal) tarda unos segundos en resolver tras el arranque.
+esperar_bd() {
+  local intento
+  for ((intento = 1; intento <= ESPERA_BD_INTENTOS; intento++)); do
+    if MYSQL_PWD="$DB_PASSWORD" mysqladmin ping --host="$DB_HOST" --port="${DB_PORT:-3306}" --user="$DB_USER" --silent 2>/dev/null; then
+      return 0
+    fi
+    sleep "$ESPERA_BD_SEGUNDOS"
+  done
+  return 1
+}
+
 if [[ "${RESPALDO_AL_INICIAR:-no}" == "si" ]]; then
-  /opt/omnimelody/backup.sh
+  # Un fallo aquí no debe tumbar el contenedor: cron tiene que seguir corriendo para el respaldo de las 02:00, y
+  # backup.sh ya deja el error en el log y en la bitácora.
+  if esperar_bd; then
+    /opt/omnimelody/backup.sh || log ERROR "evento=respaldo_inicial_fallido"
+  else
+    log ERROR "evento=bd_inalcanzable host=$DB_HOST intentos=$ESPERA_BD_INTENTOS"
+  fi
 fi
 
-printf '%s level=INFO script=entrypoint evento=cron_iniciado zona=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${TZ:-UTC}"
+log INFO "evento=cron_iniciado zona=${TZ:-UTC}"
 exec crond -n
