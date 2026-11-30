@@ -12,7 +12,8 @@ COPY entrypoint.sh /opt/omnimelody/entrypoint.sh
 RUN chmod 0644 /etc/cron.d/omnimelody && chmod 0755 /opt/omnimelody/*.sh
 
 ENV TZ=America/Lima BACKUP_DIR=/backups RETENCION_DIARIA=7 RETENCION_SEMANAL=4
-VOLUME /backups
+# /backups se monta desde fuera (docker compose: ./backups; Railway: un volumen). Sin VOLUME aquí: Railway rechaza
+# los Dockerfiles que lo declaran y exige sus propios volúmenes.
 
 # El contenedor está sano si crond corre y el último respaldo tiene menos de 26 h (o aún no tocó el primero).
 HEALTHCHECK --interval=5m --timeout=10s \
