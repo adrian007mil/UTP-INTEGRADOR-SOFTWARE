@@ -127,7 +127,7 @@ Corren con `./mvnw test` y `npm test`, antes de cada commit:
 | `ErrorHandlingApiTest` (2) | Un método no permitido responde 405 con `Allow`; un formato no soportado, 415. |
 | `tests/ui/learn-course.test.js` (2) | El HTML generado no usa estilos en línea, que la CSP bloquearía. |
 
-Totales: backend **131** pruebas y frontend **264**, todas en verde.
+Totales: backend **138** pruebas y frontend **264**, todas en verde.
 
 ## 7. Escaneo en producción (Railway)
 

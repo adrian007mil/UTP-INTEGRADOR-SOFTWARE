@@ -234,7 +234,7 @@ Cada paso dice **qué haces**, **qué decir** y **qué requisito funcional (RF) 
 - «Cada ejecución queda en la tabla `registro_mantenimiento` y en las métricas.»
 
 ### Parte 10 — Pruebas y seguridad
-1. En la terminal, ejecuta `npm test` (tarda segundos) y menciona las **131 pruebas del backend** con `./mvnw test`. Esas tardan más: córrelas antes y deja el resultado en pantalla.
+1. En la terminal, ejecuta `npm test` (tarda segundos) y menciona las **138 pruebas del backend** con `./mvnw test`. Esas tardan más: córrelas antes y deja el resultado en pantalla.
 2. Abre `antes.html` y `despues.html` de ZAP: **13 alertas antes y 8 después**.
 3. En el navegador, pulsa F12 → **Red** → cualquier petición → cabeceras de respuesta. Muestra `Content-Security-Policy`, `X-Frame-Options` y `Strict-Transport-Security`.
 

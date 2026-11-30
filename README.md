@@ -116,7 +116,7 @@ Usa el perfil `dev`, que trae credenciales locales de ejemplo.
 ## Pruebas
 
 ```bash
-cd backend && ./mvnw test    # 131 pruebas: JUnit 5, Mockito, MockMvc y H2 en modo MySQL
+cd backend && ./mvnw test    # 138 pruebas: JUnit 5, Mockito, MockMvc y H2 en modo MySQL
 cd .. && npm test            # 264 pruebas del frontend con el ejecutor nativo de Node
 ```
 
