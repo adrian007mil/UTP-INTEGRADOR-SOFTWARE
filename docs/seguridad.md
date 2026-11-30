@@ -15,10 +15,12 @@ Se escaneó la aplicación con **OWASP ZAP 2.17.0** dos veces: antes y después 
 - **Lo que queda:**
   - el único hallazgo "Alto" es un **falso positivo** de confianza baja (sección 4);
   - los tres "Medio" son un riesgo aceptado, una condición que solo existe en local y un efecto del escaneo con HTTP.
+- **En producción (Railway):** el escaneo pasivo da 3 alertas. Ya no aparecen "Sitio solo HTTP" ni la falta de HSTS.
 
 Reportes completos, para abrir en el navegador:
 - [seguridad/zap/reportes/antes.html](../seguridad/zap/reportes/antes.html)
 - [seguridad/zap/reportes/despues.html](../seguridad/zap/reportes/despues.html)
+- [seguridad/zap/reportes/railway.html](../seguridad/zap/reportes/railway.html): escaneo pasivo de producción, con 3 alertas (sección 7).
 
 Junto a cada uno está su versión `.json`.
 
@@ -92,7 +94,7 @@ Junto a cada uno está su versión `.json`.
 | Path Traversal en `POST /api/direcciones` (`alias`) | Alto, **confianza baja** | ZAP envió `alias=direcciones` y encontró ese texto en la respuesta, porque la API devuelve la dirección guardada. Ese endpoint no lee archivos. El único que sí lee archivos son las descargas (`ProtectedFileStore`), y solo acepta nombres `^[a-z0-9-]+\.pdf$` dentro de `descargables/`. | **Falso positivo.** |
 | XSS persistente en JSON (`/api/direcciones`) | Bajo, confianza baja | El texto `<script>` se guarda tal cual, pero la respuesta es `application/json` con `nosniff`. El frontend escapa toda interpolación con `html\`\``, y `tests/ui/html.test.js` lo prueba. Además, la CSP bloquearía un script inyectado. | **Mitigado.** |
 | CSP: directiva amplia en `img-src` | Medio | `img-src 'self' data: https:` existe porque el administrador puede usar imágenes externas `https://`. Ambas capas lo validan: `ProductValidator` y `product-validators.js`. Una imagen no ejecuta código; el riesgo es de privacidad: el sitio externo ve la visita. | **Riesgo aceptado.** Si se decide guardar solo imágenes propias, basta con dejar `img-src 'self' data:`. |
-| Sitio solo HTTP | Medio | El escaneo fue contra `http://localhost`. En Railway la app solo se sirve por HTTPS y envía HSTS. | **No aplica en producción.** |
+| Sitio solo HTTP | Medio | El escaneo fue contra `http://localhost`. En Railway la app solo se sirve por HTTPS y envía HSTS. | **No aplica en producción**: el escaneo de Railway (sección 7) ya no lo reporta. |
 | Fuga de información de Spring Actuator (`/actuator/health`) | Medio | Solo responde `{"status":"UP","groups":["liveness","readiness"]}`. Railway y Docker necesitan esa sonda sin credenciales. Métricas, entorno y demás endpoints exigen el token de monitoreo (ver [monitoreo.md](monitoreo.md)). | **Riesgo aceptado.** |
 | Comentarios sospechosos, fuzzer de User-Agent, aplicación web moderna | Informativo | Son comentarios en inglés que contienen palabras como *from* o *user*, más respuestas idénticas para cualquier navegador. No exponen nada sensible. | **Sin acción.** |
 
@@ -127,8 +129,32 @@ Corren con `./mvnw test` y `npm test`, antes de cada commit:
 
 Totales: backend **131** pruebas y frontend **264**, todas en verde.
 
-## 7. Pendiente al desplegar
+## 7. Escaneo en producción (Railway)
 
-1. Repetir el escaneo contra Railway (`escanear.sh railway https://<app>.up.railway.app`). Así se confirma que desaparece "Sitio solo HTTP" y que llega HSTS.
-2. Revisar el reporte de [securityheaders.com](https://securityheaders.com) para el dominio de Railway.
-3. Repetir el escaneo después de cada cambio grande en la API, agregando las rutas nuevas a la sección `requestor` del plan.
+El 30/11/2026 se escaneó la tienda publicada: <https://utp-integrador-software-production.up.railway.app>. Reporte: [seguridad/zap/reportes/railway.html](../seguridad/zap/reportes/railway.html).
+
+```bash
+bash seguridad/zap/escanear.sh railway https://utp-integrador-software-production.up.railway.app pasivo
+```
+
+**Es un escaneo pasivo.** El modo `pasivo` del script quita del plan:
+- las peticiones que escriben datos (POST y PUT);
+- el AJAX spider, que pulsa botones;
+- el escaneo activo.
+
+Así ZAP recorre el sitio y analiza las respuestas, pero no ataca ni deja datos de prueba en la cuenta demo de producción. Los ataques ya se probaron contra la misma imagen Docker en local (secciones 3 y 4).
+
+| Alerta | Riesgo | Resultado |
+|---|---|---|
+| CSP: directiva amplia (`img-src https:`) | Medio | El mismo riesgo aceptado de la sección 4. |
+| Aplicación web moderna | Informativo | Sin acción. |
+| Revisar las directivas de Cache-control | Informativo | Los archivos estáticos usan `no-cache`, que obliga a revalidar sin prohibir la caché. Es intencional: así no se mezclan módulos de dos despliegues. |
+
+**Lo que confirma este escaneo:**
+- **Desaparece "Sitio solo HTTP".** Railway sirve todo por HTTPS.
+- **HSTS llega en producción:** `Strict-Transport-Security: max-age=31536000; includeSubDomains`. ZAP no reporta que falte.
+- **Las demás cabeceras** (CSP, X-Frame-Options, nosniff) están presentes en todas las respuestas.
+
+**Pendiente:**
+- Revisar el reporte de [securityheaders.com](https://securityheaders.com) para el dominio de Railway.
+- Repetir el escaneo después de cada cambio grande en la API, agregando las rutas nuevas a la sección `requestor` del plan.

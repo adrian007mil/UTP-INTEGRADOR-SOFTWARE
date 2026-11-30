@@ -4,6 +4,8 @@ Tienda web que reúne en un solo lugar la venta de **instrumentos musicales** y 
 
 Proyecto Integrador — Grupo 4, Ingeniería de Sistemas e Informática, Universidad Tecnológica del Perú (2026). Autor: Adrian Cuevas Capistrano.
 
+**Tienda publicada:** <https://utp-integrador-software-production.up.railway.app>.
+
 > **Proyecto académico.** La pasarela de pagos y el courier son simulados, y los comprobantes no se envían a la SUNAT. El resto funciona de verdad: base de datos MySQL, transacciones, sesiones, correos por Brevo, monitoreo y respaldos.
 
 ## Contenido

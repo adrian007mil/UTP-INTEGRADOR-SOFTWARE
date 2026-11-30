@@ -2,7 +2,7 @@
 
 Guía de apoyo para exponer el proyecto al profesor. Indica qué mostrar, en qué orden, qué decir y qué hacer si algo falla.
 
-**Tienda publicada:** `https://<tu-app>.up.railway.app`. Reemplázalo por el dominio real de Railway.
+**Tienda publicada:** <https://utp-integrador-software-production.up.railway.app>
 
 La presentación usa **dos lugares**:
 
@@ -18,10 +18,9 @@ La presentación usa **dos lugares**:
 ### Una semana antes
 - [ ] Revisa que en Railway estén todas las variables: `DB_*`, `APP_BASE_URL`, `MAIL_*` y `MONITORING_TOKEN`.
 - [ ] Revisa que lleguen los correos. Haz una compra de prueba y confirma que el correo llega con el comprobante en PDF.
-- [ ] Haz que Prometheus lea las métricas de Railway:
-  1. Copia `monitoring/prometheus/objetivos/ejemplo-produccion.json` como `produccion.json`.
-  2. Pon en ese archivo el dominio de Railway.
-  3. Revisa que en `.env` esté el mismo `MONITORING_TOKEN` que en Railway.
+- [ ] Revisa que Prometheus lea las métricas de Railway: en <http://localhost:9090/targets>, el objetivo `omnimelody-produccion` debe estar **UP**.
+  - Ya está configurado en `monitoring/prometheus/objetivos/produccion.json`, que no se sube a Git.
+  - Si aparece **DOWN**, revisa que el `MONITORING_TOKEN` de tu `.env` sea el mismo que en Railway.
 - [ ] Haz el recorrido completo de esta guía una vez, en la computadora y el navegador donde vas a presentar.
 
 ### El día anterior: preparar los datos
