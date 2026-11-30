@@ -43,6 +43,8 @@ services:
       MAIL_USER: ${MAIL_USER:-}
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_TRANSPORT: ${MAIL_TRANSPORT:-smtp}
+      MAIL_API_KEY: ${MAIL_API_KEY:-}
     ports:
       - "8080:8080"
     volumes:
