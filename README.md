@@ -139,7 +139,7 @@ Las pruebas de integración del backend usan H2. Flyway le aplica las mismas mig
    | `MONITORING_TOKEN` | Token para leer `/actuator/prometheus`. Obligatorio en producción, mínimo 16 caracteres |
    | `CORS_ALLOWED_ORIGINS` | Opcional: dominios permitidos si el frontend se publica aparte |
 
-4. Opcional: agrega un segundo servicio desde la carpeta `mantenimiento/`, con un volumen montado en `/backups`, para los respaldos automáticos.
+4. Opcional: agrega, **dentro del mismo proyecto**, un segundo servicio desde la carpeta `mantenimiento/`, con un volumen montado en `/backups`, para los respaldos automáticos. Los pasos están en [docs/mantenimiento.md](docs/mantenimiento.md), sección 6.
 
 La imagen arranca con el perfil `prod`. Ese perfil activa los logs en JSON y la cabecera HSTS. Si falta una variable obligatoria, la aplicación no arranca y el log dice cuál es.
 

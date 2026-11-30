@@ -230,16 +230,22 @@ Se actualiza una dependencia por commit (`chore: actualizar …`) y se corre `./
 
 - **Tareas de Spring:** corren dentro del servicio de la aplicación; no hay que configurar nada. Con una sola instancia, cada tarea corre una vez. Además, son idempotentes: si corriera dos veces, la segunda no encontraría nada que hacer.
 - **Eventos de MySQL:** Flyway los crea en la base de Railway al primer arranque. Hay que verificar con `SHOW VARIABLES LIKE 'event_scheduler'` que esté en `ON`; en MySQL 8 lo está por defecto.
-- **Respaldos:** se crea un segundo servicio en Railway desde el mismo repositorio y la rama `main`.
-  1. **Settings → Source → Root Directory:** `/mantenimiento`.
-  2. **Settings → Config-as-code → Railway Config File:** `/mantenimiento/railway.json`.
+- **Respaldos:** se crea un segundo servicio desde el mismo repositorio y la rama `main`.
+  1. **Créalo dentro del proyecto de la tienda.** En el lienzo donde están la app y MySQL, usa **+ Create → GitHub Repo**.
+     - No uses *New Project* desde el panel principal. Un servicio en otro proyecto no ve la red privada (`*.railway.internal`), y sus referencias `${{MySQL.…}}` quedan vacías.
+     - En ese caso el log muestra `Falta DB_HOST` o `Unknown MySQL server host`.
+  2. **Settings → Source → Root Directory:** `/mantenimiento`.
+  3. **Settings → Config-as-code → Railway Config File:** `/mantenimiento/railway.json`.
      - Así el servicio no hereda el `railway.json` de la raíz, que exige el healthcheck HTTP de la app.
      - Ese archivo construye con el `Dockerfile` de la carpeta y solo redespliega cuando cambia `mantenimiento/`.
-  3. **Volumen:** montar uno en `/backups`. El Dockerfile no declara `VOLUME`, porque Railway lo rechaza.
-  4. **Variables:** como valores fijos, porque las referencias `${{MySQL.…}}` de usuario y clave salieron vacías en este proyecto:
+  4. **Volumen:** clic derecho en la caja del servicio → **Attach volume**, con *Mount path* `/backups`. El Dockerfile no declara `VOLUME`, porque Railway lo rechaza.
+  5. **Variables:**
+     - El host **no** se adivina: cada base de Railway tiene su propio nombre interno.
+     - Cópialo de la variable `DB_URL` de la app, que ya se conecta: pulsa el ojo 👁 y toma lo que está entre `jdbc:mysql://` y `:3306`.
+     - Usuario y clave van como valores fijos, porque en este proyecto las referencias `${{MySQL.…}}` de esos dos valores salieron vacías.
 
      ```
-     DB_HOST=mysql.railway.internal
+     DB_HOST=<host de la DB_URL de la app>
      DB_PORT=3306
      DB_NAME=railway
      DB_USER=root
@@ -248,9 +254,11 @@ Se actualiza una dependencia por commit (`chore: actualizar …`) y se corre `./
      RESPALDO_AL_INICIAR=si
      ```
 
-  5. **Verificación:**
-     - En los logs debe aparecer `evento=respaldo_completado`.
-     - En Grafana, la antigüedad del último respaldo de producción debe bajar a minutos.
+     En el **Raw Editor** las referencias siempre se ven como `${{…}}`. Su valor real se revisa en la tabla de variables, con el ojo 👁.
+  6. **Verificación:**
+     - En los logs deben aparecer `evento=respaldo_completado` y luego `evento=cron_iniciado`.
+     - Si aparece `evento=bd_inalcanzable`, el host es incorrecto o el servicio está en otro proyecto. El contenedor no se cae: cron sigue activo para el respaldo de las 02:00.
+     - En Grafana o Prometheus, `omnimelody_mantenimiento_respaldo_antiguedad_seconds{entorno="produccion"}` debe bajar a minutos.
   - Como complemento, activar los respaldos del volumen de MySQL desde el panel de Railway.
 
 ## 7. Calendario
