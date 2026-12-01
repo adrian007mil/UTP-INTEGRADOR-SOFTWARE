@@ -150,6 +150,7 @@ La imagen arranca con el perfil `prod`. Ese perfil activa los logs en JSON y la 
 | Monitoreo | [docs/monitoreo.md](docs/monitoreo.md) | Logs estructurados con `requestId`, métricas técnicas y de negocio, 13 alertas de Prometheus y el tablero de Grafana |
 | Mantenimiento | [docs/mantenimiento.md](docs/mantenimiento.md) | Respaldos diarios verificados, limpiezas programadas, bitácora y procedimientos P1 a P10 |
 | Seguridad | [docs/seguridad.md](docs/seguridad.md) | Escaneo OWASP ZAP antes y después de las correcciones (13 → 8 alertas), cabeceras de seguridad, límite de intentos y tabla del OWASP Top 10 |
+| Arquitectura | [docs/arquitectura.md](docs/arquitectura.md) | Diagrama y explicación sencilla de dónde vive cada parte: Railway, GitHub, Brevo y la computadora local |
 | Uso de la tienda | [docs/manual-usuario.md](docs/manual-usuario.md) | Manual para clientes y administradores: cuenta, compra, pagos, pedidos, descargas, panel de administración y preguntas frecuentes |
 | Sustentación | [docs/guia-presentacion.md](docs/guia-presentacion.md) | Guion de la demo, preparación de datos, preguntas probables y plan B |
 
