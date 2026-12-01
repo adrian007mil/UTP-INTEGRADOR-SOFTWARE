@@ -1,5 +1,7 @@
 # Manual de usuario — OmniMelody
 
+**Versión del producto:** 1.0.0 · **Fecha:** 01/12/2026 · **Responsable:** Adrian Cuevas Capistrano · **Público:** clientes y administradores de la tienda
+
 **Tienda:** <https://utp-integrador-software-production.up.railway.app>
 
 Este manual explica cómo usar la tienda, primero como **cliente** y luego como **administrador**. No hace falta instalar nada: basta un navegador actualizado (Chrome, Edge, Firefox o Safari), en computadora o en celular.

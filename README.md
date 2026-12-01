@@ -152,6 +152,7 @@ La imagen arranca con el perfil `prod`. Ese perfil activa los logs en JSON y la 
 | Seguridad | [docs/seguridad.md](docs/seguridad.md) | Escaneo OWASP ZAP antes y después de las correcciones (13 → 8 alertas), cabeceras de seguridad, límite de intentos y tabla del OWASP Top 10 |
 | Arquitectura | [docs/arquitectura.md](docs/arquitectura.md) | Diagrama y explicación sencilla de dónde vive cada parte: Railway, GitHub, Brevo y la computadora local |
 | Uso de la tienda | [docs/manual-usuario.md](docs/manual-usuario.md) | Manual para clientes y administradores: cuenta, compra, pagos, pedidos, descargas, panel de administración y preguntas frecuentes |
+| Casos de prueba | [docs/casos-de-prueba.md](docs/casos-de-prueba.md) | 20 casos funcionales con datos, resultado esperado y obtenido (20/20 aprobados), y matriz de trazabilidad con los RF |
 | Sustentación | [docs/guia-presentacion.md](docs/guia-presentacion.md) | Guion de la demo, preparación de datos, preguntas probables y plan B |
 
 Grafana queda en <http://localhost:3000> y Prometheus en <http://localhost:9090> con `docker compose --profile monitoreo up -d`.
